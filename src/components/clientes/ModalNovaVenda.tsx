@@ -2,7 +2,7 @@
 
 import { limitarCasas } from '@/utils/moeda';
 import { AvisoDiaOperacional } from '@/components/layout/AvisoDiaOperacional';
-import { hojeNoFuso, somarDias } from '@/utils/dateFormat';
+import { hojeNoFuso, somarDias, formatarDataPura, formatarDataHora } from '@/utils/dateFormat';
 import { moeda } from '@/utils/moeda';
 import { useState, useEffect, useRef } from 'react';
 import { 
@@ -128,6 +128,36 @@ export function ModalNovaVenda({
   
     const isNovoCliente = !cliente;
 
+  // CLIENTE SUSPENSO não abre o formulário (Julio, 14/10/2026): antes a tela
+  // deixava preencher tudo e só o Confirmar devolvia "Cliente suspenso
+  // (status: SUSPENSO)", a mensagem crua do banco. Aqui, e não na página,
+  // porque é a única porta da venda a cliente conhecido — quem mais abrir
+  // este modal cai na mesma régua. O motivo sai da última suspensão em
+  // `cliente_historico`; sem registro (suspenso antes de 16/10/2026), diz isso.
+  const clienteSuspenso = !!cliente && cliente.status === 'SUSPENSO';
+  const [suspensaoTexto, setSuspensaoTexto] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isOpen || !clienteSuspenso || !cliente) { setSuspensaoTexto(null); return; }
+    let cancelado = false;
+    (async () => {
+      try {
+        const hist = await clientesService.buscarHistoricoCliente(cliente.id);
+        if (cancelado) return;
+        const h = hist.find(x => x.tipo === 'STATUS' && x.status_novo === 'SUSPENSO');
+        if (!h) { setSuspensaoTexto('Suspensão anterior a 16/10/2026 — sem data e motivo registrados.'); return; }
+        const quando = h.data_operacional ? formatarDataPura(h.data_operacional) : formatarDataHora(h.registrado_em);
+        setSuspensaoTexto(
+          `Suspenso em ${quando}${h.usuario_nome ? ` por ${h.usuario_nome}` : ''}.`
+          + (h.motivo ? `
+Motivo: ${h.motivo}` : '')
+        );
+      } catch {
+        if (!cancelado) setSuspensaoTexto('Não foi possível ler o motivo da suspensão.');
+      }
+    })();
+    return () => { cancelado = true; };
+  }, [isOpen, clienteSuspenso, cliente]);
+
   // O TIPO da venda sai dos empréstimos do cliente NAQUELA ROTA, lidos ao
   // escolher a rota (efeito abaixo) — ADICIONAL se há conta aberta (ATIVO ou
   // VENCIDO), RENOVAÇÃO se não há, NOVO sem cliente. É a mesma pergunta que
@@ -141,6 +171,11 @@ export function ModalNovaVenda({
   type TipoVenda = 'NOVO' | 'ADICIONAL' | 'RENOVACAO';
   const [tipoVenda, setTipoVenda] = useState<TipoVenda | null>(null);
   const [checandoTipo, setChecandoTipo] = useState(false);
+  // Renovação que o VENDEDOR pediu acima do último e o admin aprovou
+  // (renovacoes_pendentes APROVADO). O formulário abre com os termos dela, não
+  // com os do último empréstimo (28/11/2026). Só para mostrar e preencher: a
+  // venda pelo web segue livre, e fn_renovar_emprestimo consome a aprovação.
+  const [renovacaoAprovada, setRenovacaoAprovada] = useState<{ pedido: number; aprovado: number; data: string | null } | null>(null);
   const [erroTipo, setErroTipo] = useState(false);
 
   const [activeTab, setActiveTab] = useState<TabType>('cliente');
@@ -175,6 +210,11 @@ export function ModalNovaVenda({
   const [valorPrincipal, setValorPrincipal] = useState('');
   const [numeroParcelas, setNumeroParcelas] = useState('30');
   const [taxaJuros, setTaxaJuros] = useState('20');
+  // Taxas da lista do vendedor da rota (restricoes_vendedor.taxas_juros_permitidas),
+  // mostradas como ATALHOS acima do campo. Não travam: quem vende pelo web
+  // (VENDA_WEB) não fica sujeito à faixa do vendedor (decisão de 25/11/2026), e o
+  // banco já pula fn_validar_taxa_juros nesse caso. Pedido do Julio de 14/10.
+  const [taxasDoVendedor, setTaxasDoVendedor] = useState<number[]>([]);
   const [frequencia, setFrequencia] = useState<FrequenciaPagamento>('DIARIO');
   const [dataPrimeiroVencimento, setDataPrimeiroVencimento] = useState('');
   const [observacoesEmprestimo, setObservacoesEmprestimo] = useState('');
@@ -364,6 +404,7 @@ export function ModalNovaVenda({
   // Tipo da venda + condições do último empréstimo da rota.
   useEffect(() => {
     if (!isOpen) return;
+    setRenovacaoAprovada(null);
     if (!cliente) { setTipoVenda('NOVO'); setErroTipo(false); return; }
     if (!rotaId) { setTipoVenda(null); setErroTipo(false); return; }
     let cancelado = false;
@@ -396,6 +437,48 @@ export function ModalNovaVenda({
           if (ult.dia_mes_cobranca) setDiaMesCobranca(ult.dia_mes_cobranca);
           if (Array.isArray(ult.dias_mes_cobranca)) setDiasMesCobranca(ult.dias_mes_cobranca);
           setIniciarProximoMes(!!ult.iniciar_proximo_mes);
+        }
+
+        // Renovação aprovada esperando: os termos dela passam na frente dos do
+        // último empréstimo. Falha na leitura não bloqueia: fica o de cima.
+        if (!temAberto) {
+          try {
+            const { data: rp } = await supabase
+              .from('renovacoes_pendentes')
+              .select('solicitacao_id, valor_principal, valor_aprovado, numero_parcelas, taxa_juros, frequencia, dia_semana_cobranca, dias_semana_cobranca, dia_mes_cobranca, dias_mes_cobranca, iniciar_proximo_mes, observacoes_emprestimo, microseguro_valor')
+              .eq('cliente_id', cliente.id)
+              .eq('rota_id', rotaId)
+              .eq('status', 'APROVADO')
+              .not('emprestimo_anterior_id', 'is', null)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (cancelado || !rp) return;
+            let dataAprov: string | null = null;
+            if (rp.solicitacao_id) {
+              const { data: sa } = await supabase
+                .from('solicitacoes_autorizacao')
+                .select('data_resolucao')
+                .eq('id', rp.solicitacao_id)
+                .maybeSingle();
+              dataAprov = sa?.data_resolucao ?? null;
+            }
+            if (cancelado) return;
+            const pedido = Number(rp.valor_principal) || 0;
+            const aprovado = rp.valor_aprovado != null ? Number(rp.valor_aprovado) : pedido;
+            setValorPrincipal(aprovado > 0 ? String(aprovado) : '');
+            if (rp.numero_parcelas) setNumeroParcelas(String(rp.numero_parcelas));
+            if (rp.taxa_juros != null) setTaxaJuros(String(rp.taxa_juros));
+            if (rp.frequencia) setFrequencia(rp.frequencia);
+            if (Array.isArray(rp.dias_semana_cobranca) && rp.dias_semana_cobranca.length) setDiasSemanaCobranca(rp.dias_semana_cobranca);
+            else if (rp.dia_semana_cobranca != null) setDiasSemanaCobranca([rp.dia_semana_cobranca]);
+            if (rp.dia_mes_cobranca) setDiaMesCobranca(rp.dia_mes_cobranca);
+            if (Array.isArray(rp.dias_mes_cobranca)) setDiasMesCobranca(rp.dias_mes_cobranca);
+            setIniciarProximoMes(!!rp.iniciar_proximo_mes);
+            if (rp.observacoes_emprestimo) setObservacoesEmprestimo(rp.observacoes_emprestimo);
+            if (Number(rp.microseguro_valor) > 0) { setTemMicroseguro(true); setValorMicroseguro(String(rp.microseguro_valor)); }
+            setRenovacaoAprovada({ pedido, aprovado, data: dataAprov });
+          } catch { /* sem a aprovação, valem as condições do último empréstimo */ }
         }
       } catch {
         if (!cancelado) { setTipoVenda(null); setErroTipo(true); }
@@ -458,12 +541,38 @@ export function ModalNovaVenda({
     return () => { cancelado = true; };
   }, [isOpen, rotaId]);
 
+  useEffect(() => {
+    if (!isOpen || !vendedorId) { setTaxasDoVendedor([]); return; }
+    let cancelado = false;
+    (async () => {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from('restricoes_vendedor')
+          .select('taxas_juros_permitidas')
+          .eq('vendedor_id', vendedorId)
+          .maybeSingle();
+        if (cancelado || error) return;
+        const lista = Array.isArray(data?.taxas_juros_permitidas) ? data!.taxas_juros_permitidas : [];
+        setTaxasDoVendedor(
+          lista.map((t: unknown) => Number(t)).filter((t: number) => Number.isFinite(t) && t >= 0).sort((a: number, b: number) => a - b)
+        );
+      } catch {
+        if (!cancelado) setTaxasDoVendedor([]);   // só atalho: falha não bloqueia nada
+      }
+    })();
+    return () => { cancelado = true; };
+  }, [isOpen, vendedorId]);
+
   const validarEmprestimo = () => {
     if (!rotaId) return 'Selecione uma rota';
     if (!vendedorId) return 'A rota selecionada não possui vendedor vinculado. Vincule um vendedor à rota antes de criar empréstimos.';
     if (!valorPrincipal || valorPrincipalNum <= 0) return 'Valor principal é obrigatório';
     if (!numeroParcelas || numParcelasNum <= 0) return 'Número de parcelas é obrigatório';
-    if (!taxaJuros) return 'Taxa de juros é obrigatória';
+    if (taxaJuros.trim() === '' || !Number.isFinite(parseFloat(taxaJuros))) return 'Taxa de juros é obrigatória';
+    // 0% é válido (empréstimo interno, Julio 23/09/2026); negativo e acima de 100 não.
+    if (taxaJurosNum < 0) return 'Taxa de juros não pode ser negativa';
+    if (taxaJurosNum > 100) return 'Taxa de juros não pode passar de 100%';
     if (!dataPrimeiroVencimento) return 'Data do primeiro vencimento é obrigatória';
     if (frequencia === 'FLEXIVEL' && diasMesCobranca.length === 0) {
       return 'Selecione pelo menos um dia do mês para cobrança';
@@ -623,6 +732,38 @@ export function ModalNovaVenda({
 
   if (!isOpen) return null;
 
+  if (clienteSuspenso && cliente) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+        <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+              <AlertCircle className="w-5 h-5 text-red-600" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold text-gray-900">Cliente suspenso</h2>
+              <p className="text-sm text-gray-700 mt-0.5">
+                <span className="font-mono text-gray-500">#{cliente.codigo_cliente}</span> {cliente.nome}
+              </p>
+            </div>
+          </div>
+          <p className="text-sm text-gray-800 whitespace-pre-line bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+            {suspensaoTexto ?? 'Lendo o motivo da suspensão…'}
+          </p>
+          <p className="text-xs text-gray-600">
+            Cliente suspenso não recebe venda. Para vender, reative-o nos detalhes do cliente (botão Reativar).
+          </p>
+          <div className="flex justify-end">
+            <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-800">
+              Fechar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
@@ -690,7 +831,7 @@ export function ModalNovaVenda({
             Empréstimo
           </button>
           <button
-            onClick={() => setActiveTab('resumo')}
+            onClick={() => (activeTab === 'emprestimo' ? irParaResumo() : setActiveTab('resumo'))}
             className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium transition-colors ${
               activeTab === 'resumo'
                 ? 'text-blue-600 border-b-2 border-blue-600 bg-white'
@@ -719,6 +860,18 @@ export function ModalNovaVenda({
             <AlertCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
             <p className="text-sm text-blue-800">
               Este cliente não é desta rota. Ao confirmar, a rota passa a fazer parte do cadastro dele.
+            </p>
+          </div>
+        )}
+
+        {renovacaoAprovada && tipoVenda === 'RENOVACAO' && (
+          <div className="mx-6 mt-4 flex items-center gap-3 p-4 bg-emerald-50 rounded-xl border border-emerald-200">
+            <Check className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+            <p className="text-sm text-emerald-800">
+              Renovação aprovada: o vendedor pediu {moeda(renovacaoAprovada.pedido)}
+              {renovacaoAprovada.aprovado !== renovacaoAprovada.pedido && <>, aprovado {moeda(renovacaoAprovada.aprovado)}</>}
+              {renovacaoAprovada.data && <>, em {formatarDataHora(renovacaoAprovada.data)}</>}.
+              {' '}O formulário já está com as condições aprovadas.
             </p>
           </div>
         )}
@@ -1048,6 +1201,24 @@ export function ModalNovaVenda({
                     <Percent className="w-4 h-4 text-gray-500" />
                     Taxa Juros (%) *
                   </label>
+                  {taxasDoVendedor.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {taxasDoVendedor.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setTaxaJuros(String(t))}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                            taxaJurosNum === t && taxaJuros.trim() !== ''
+                              ? 'bg-blue-600 border-blue-600 text-white'
+                              : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-blue-50 hover:border-blue-300'
+                          }`}
+                        >
+                          {t}%
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <input
                     type="number"
                     step="0.1"
@@ -1055,8 +1226,24 @@ export function ModalNovaVenda({
                     max="100"
                     value={taxaJuros}
                     onChange={(e) => setTaxaJuros(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500"
+                    className={`w-full px-4 py-2.5 rounded-lg border focus:ring-2 focus:ring-blue-500 ${
+                      taxaJuros.trim() !== '' && (taxaJurosNum < 0 || taxaJurosNum > 100)
+                        ? 'border-red-400 bg-red-50'
+                        : 'border-gray-200'
+                    }`}
                   />
+                  {taxaJuros.trim() !== '' && taxaJurosNum < 0 && (
+                    <p className="mt-1 text-xs text-red-600">A taxa não pode ser negativa.</p>
+                  )}
+                  {taxaJurosNum > 100 && (
+                    <p className="mt-1 text-xs text-red-600">A taxa não pode passar de 100%.</p>
+                  )}
+                  {taxaJuros.trim() !== '' && taxaJurosNum === 0 && (
+                    <p className="mt-1 text-xs text-amber-700">Sem juros: o total a pagar é igual ao valor emprestado.</p>
+                  )}
+                  {taxasDoVendedor.length > 0 && taxaJuros.trim() !== '' && taxaJurosNum >= 0 && !taxasDoVendedor.includes(taxaJurosNum) && (
+                    <p className="mt-1 text-xs text-gray-500">Taxa fora da lista do vendedor desta rota. Pelo web ela é aceita.</p>
+                  )}
                 </div>
               </div>
 

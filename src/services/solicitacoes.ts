@@ -14,6 +14,8 @@ export const TIPO_SOLICITACAO_LABELS: Record<string, string> = {
   'VENDA_EXCEDE_LIMITE': 'Venda Excede Limite',
   'RENOVACAO_EXCEDE_LIMITE': 'Renovação Excede Limite',
   'RENOVACAO_EXCEDE_ANTERIOR': 'Renovação Excede Último Empréstimo',
+  'VENDA_TAXA_ZERO': 'Venda a 0% de Juros',
+  'RENOVACAO_TAXA_ZERO': 'Empréstimo a 0% de Juros',
   'DESPESA_EXCEDE_LIMITE': 'Despesa Excede Limite',
   'RECEITA_EXCEDE_LIMITE': 'Receita Excede Limite',
   'ESTORNO_PAGAMENTO': 'Estorno de Pagamento',

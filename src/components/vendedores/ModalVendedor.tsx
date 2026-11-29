@@ -151,6 +151,7 @@ const RESTRICOES_PADRAO: Omit<RestricaoVendedor, 'vendedor_id'> = {
   validar_clientes_outros_vendedores: false,
   numero_whatsapp_aprovacoes: '',
   taxas_juros_permitidas: [],
+  exigir_autorizacao_taxa_zero: false,
   saldo_inicial: 0,
   data_vencimento: undefined,
 };
@@ -283,7 +284,8 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
           setTaxasPersonalizadas([]);
         } else {
           const taxasPadrao = taxas.filter((t: number) => TAXAS_PADRAO.includes(t));
-          const taxasCustom = taxas.filter((t: number) => !TAXAS_PADRAO.includes(t));
+          // 0% tem botão próprio (27/11/2026); não entra nas personalizadas.
+          const taxasCustom = taxas.filter((t: number) => !TAXAS_PADRAO.includes(t) && t !== 0);
           setTaxasPersonalizadas(taxasCustom);
           
           // Se tem todas as taxas padrão, marca "todas"
@@ -1011,6 +1013,48 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
                         />
                         <span className="text-sm font-medium text-gray-700">Permitir todas as taxas</span>
                       </label>
+
+                      {/* 0% (27/11/2026): taxa válida para empréstimo interno (funcionário,
+                          cobrador, sócio). Botão próprio, fora de "todas" e das personalizadas:
+                          liberar 0% é decisão explícita do admin. Pedido do Julio de 23/09. */}
+                      {(() => {
+                        const lista = restricoes.taxas_juros_permitidas || [];
+                        const temZero = lista.includes(0);
+                        const listaLivre = lista.length === 0;
+                        return (
+                          <div className={`rounded-lg border p-3 space-y-2 ${temZero ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50'}`}>
+                            <label className="flex items-center gap-3 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={temZero}
+                                onChange={() => toggleTaxa(0)}
+                                className="w-5 h-5 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                              />
+                              <span className="text-sm font-medium text-gray-800">Permitir 0% (sem juros)</span>
+                            </label>
+                            <p className="text-xs text-gray-600 ml-8">
+                              Para empréstimo interno, a funcionário ou cobrador. Fica fora de "Permitir todas as taxas".
+                              {listaLivre && !temZero && ' Sem lista, a taxa é livre e o 0% já passa: para controlar, marque aqui ou monte a lista.'}
+                            </p>
+                            {(temZero || listaLivre) && (
+                              <label className="flex items-start gap-3 cursor-pointer ml-8 pt-1 border-t border-amber-200/60">
+                                <input
+                                  type="checkbox"
+                                  checked={!!restricoes.exigir_autorizacao_taxa_zero}
+                                  onChange={() => updateRestricao('exigir_autorizacao_taxa_zero', !restricoes.exigir_autorizacao_taxa_zero)}
+                                  className="w-5 h-5 mt-0.5 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                                />
+                                <span className="text-sm text-gray-800">
+                                  Sempre pedir autorização para venda a 0%
+                                  <span className="block text-xs text-gray-600 font-normal">
+                                    Venda, renovação ou adicional a 0% pelo app vira uma solicitação para o administrador aprovar antes.
+                                  </span>
+                                </span>
+                              </label>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {/* Taxas padrão */}
                       <div className="flex flex-wrap gap-2">

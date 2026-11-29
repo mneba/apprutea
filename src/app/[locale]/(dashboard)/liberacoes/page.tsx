@@ -69,6 +69,18 @@ const TIPO_CONFIG: Record<string, { titulo: string; subtitulo: string; icone: st
     icone: '📈',
     cor: 'amber'
   },
+  'VENDA_TAXA_ZERO': {
+    titulo: 'Venda a 0% de juros',
+    subtitulo: 'Cliente novo, sem juros',
+    icone: '0%',
+    cor: 'amber'
+  },
+  'RENOVACAO_TAXA_ZERO': {
+    titulo: 'Empréstimo a 0% de juros',
+    subtitulo: 'Renovação ou adicional, sem juros',
+    icone: '0%',
+    cor: 'amber'
+  },
   'DESPESA_EXCEDE_LIMITE': { 
     titulo: 'Limite Excedido', 
     subtitulo: 'Despesa',
@@ -233,8 +245,10 @@ function ModalDetalhesSolicitacao({
   const isRenegociacao = solicitacao.tipo_solicitacao === 'RENEGOCIACAO';
   const isEmprestimoAdicional = solicitacao.tipo_solicitacao === 'EMPRESTIMO_ADICIONAL';
   const isAutorizacaoCliente = isRenegociacao || isEmprestimoAdicional;
-  const isVendaExcedeLimite = solicitacao.tipo_solicitacao === 'VENDA_EXCEDE_LIMITE';
-  const isRenovacaoExcedeAnterior = solicitacao.tipo_solicitacao === 'RENOVACAO_EXCEDE_ANTERIOR';
+  // VENDA_TAXA_ZERO / RENOVACAO_TAXA_ZERO (27/11/2026) usam as MESMAS tabelas de
+  // pendência e as mesmas RPCs de detalhe e de resolver; só o rótulo muda.
+  const isVendaExcedeLimite = ['VENDA_EXCEDE_LIMITE', 'VENDA_TAXA_ZERO'].includes(solicitacao.tipo_solicitacao);
+  const isRenovacaoExcedeAnterior = ['RENOVACAO_EXCEDE_ANTERIOR', 'RENOVACAO_TAXA_ZERO'].includes(solicitacao.tipo_solicitacao);
   const isMovimentacaoExcedeLimite =
     solicitacao.tipo_solicitacao === 'DESPESA_EXCEDE_LIMITE' ||
     solicitacao.tipo_solicitacao === 'RECEITA_EXCEDE_LIMITE';
@@ -1743,7 +1757,7 @@ export default function LiberacoesPage() {
   // Categorias de tipos
   const CATEGORIAS: Record<string, string[]> = {
     'LIQUIDACAO': ['ABERTURA_RETROATIVA', 'ABERTURA_DIAS_FALTANTES', 'REABRIR_LIQUIDACAO'],
-    'ENTRADAS': ['VENDA_EXCEDE_LIMITE', 'RENOVACAO_EXCEDE_LIMITE', 'RECEITA_EXCEDE_LIMITE'],
+    'ENTRADAS': ['VENDA_EXCEDE_LIMITE', 'RENOVACAO_EXCEDE_LIMITE', 'RECEITA_EXCEDE_LIMITE', 'VENDA_TAXA_ZERO', 'RENOVACAO_TAXA_ZERO'],
     'SAIDAS': ['DESPESA_EXCEDE_LIMITE', 'ESTORNO_PAGAMENTO', 'CANCELAR_EMPRESTIMO', 'QUITAR_COM_DESCONTO'],
     'CLIENTES': ['RENEGOCIACAO', 'EMPRESTIMO_ADICIONAL', 'CLIENTE_OUTRA_ROTA'],
   };

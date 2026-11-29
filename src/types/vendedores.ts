@@ -91,8 +91,15 @@ export interface RestricaoVendedor {
   // WhatsApp para Aprovações
   numero_whatsapp_aprovacoes: string;
   
-  // Taxas de Juros Permitidas (JSONB array)
+  // Taxas de Juros Permitidas (JSONB array). 0 é taxa válida (27/11/2026).
   taxas_juros_permitidas: number[];
+
+  /**
+   * Venda/renovação/adicional a 0% pelo VENDEDOR exige autorização do admin
+   * (tipos VENDA_TAXA_ZERO / RENOVACAO_TAXA_ZERO). Só faz sentido com o 0% na
+   * lista ou com a lista vazia (taxa livre). Venda pelo web não pergunta.
+   */
+  exigir_autorizacao_taxa_zero: boolean;
   
   // Saldo inicial (mantido no banco mas não exibido na interface)
   saldo_inicial: number;

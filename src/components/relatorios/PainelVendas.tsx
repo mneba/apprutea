@@ -54,6 +54,8 @@ const CLASSES: Record<string, { rotulo: string; classe: string }> = {
 const AUTORIZ: Record<string, string> = {
   RENOVACAO_EXCEDE_ANTERIOR: 'Acima do último',
   VENDA_EXCEDE_LIMITE: 'Acima do limite',
+  VENDA_TAXA_ZERO: 'Taxa 0%',
+  RENOVACAO_TAXA_ZERO: 'Taxa 0%',
   EMPRESTIMO_ADICIONAL: 'Adicional',
   RENEGOCIACAO: 'Renegociação',
 };

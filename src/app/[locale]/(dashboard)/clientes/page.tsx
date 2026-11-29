@@ -261,12 +261,19 @@ function TabelaClientes({
                   {cliente.updated_at ? formatarData(cliente.updated_at) : '—'}
                 </td>
                 <td className="px-3 py-2 text-center" onClick={(e) => e.stopPropagation()}>
-                  {/* Suspenso não vende: a função recusaria no fim; o admin
-                      reativa antes (o motivo da suspensão fica registrado). */}
-                  {podeNovaVenda && cliente.status !== 'SUSPENSO' && (
+                  {/* Suspenso: o botão fica, apagado, e o clique abre o aviso
+                      com o motivo em vez do formulário (ModalNovaVenda decide;
+                      Julio, 14/10/2026). Escondê-lo deixava a pergunta "por
+                      que não tem Nova Venda?" sem resposta. */}
+                  {podeNovaVenda && (
                     <button
                       onClick={() => onNovaVenda(cliente)}
-                      className="px-2 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded transition-colors"
+                      title={cliente.status === 'SUSPENSO' ? 'Cliente suspenso — clique para ver o motivo' : undefined}
+                      className={`px-2 py-1 text-xs font-medium rounded transition-colors ${
+                        cliente.status === 'SUSPENSO'
+                          ? 'text-gray-500 bg-gray-200 hover:bg-gray-300'
+                          : 'text-white bg-blue-600 hover:bg-blue-700'
+                      }`}
                     >
                       Nova Venda
                     </button>
