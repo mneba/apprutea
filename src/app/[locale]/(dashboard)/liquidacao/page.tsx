@@ -50,6 +50,7 @@ import { ModalCalendarioLiquidacao } from '@/components/liquidacao/ModalCalendar
 import { ModalDetalhesCliente } from '@/components/clientes/ModalDetalhesCliente';
 import { ModalExtratoLiquidacao } from '@/components/liquidacao/ModalExtratoLiquidacao';
 import { FaixaLiquidacaoReaberta } from '@/components/liquidacao/FaixaLiquidacaoReaberta';
+import { RodapeCarteiraSuspensos } from '@/components/liquidacao/CarteiraSuspensos';
 import { ModalNotasCliente, ModalNotasLiquidacao } from '@/components/liquidacao/NotasLiquidacao';
 import {
   ModalEmprestimos,
@@ -2804,7 +2805,8 @@ export default function LiquidacaoDiariaPage() {
             {/* `carteira_atual` e nao `carteira_final`: o campo gravado e acumulador
                 e nao desce com pagamento enquanto o dia esta aberto.
                 Ver sql/2026-09-16_carteira_derivada.sql. */}
-            <CardSaldo titulo="Carteira (A Receber)" inicial={liquidacao.carteira_inicial} final={liquidacao.carteira_atual ?? liquidacao.carteira_final} icone={TrendingUp} corBase="purple" />
+            <CardSaldo titulo="Carteira (A Receber)" inicial={liquidacao.carteira_inicial} final={liquidacao.carteira_atual ?? liquidacao.carteira_final} icone={TrendingUp} corBase="purple"
+              rodape={<RodapeCarteiraSuspensos rotaId={(liquidacao as any).rota_id || rota?.id} />} />
 
             {/* Meta do dia */}
             <div className="bg-white rounded-lg border border-gray-200 p-3">

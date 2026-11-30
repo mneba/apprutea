@@ -1027,7 +1027,12 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
                               <input
                                 type="checkbox"
                                 checked={temZero}
-                                onChange={() => toggleTaxa(0)}
+                                onChange={() => {
+                                  // Ao liberar o 0%, a autorizacao ja vem marcada (Mauricio, 29/11/2026):
+                                  // liberar sem pedir aprovacao tem de ser escolha explicita.
+                                  if (!temZero) updateRestricao('exigir_autorizacao_taxa_zero', true);
+                                  toggleTaxa(0);
+                                }}
                                 className="w-5 h-5 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
                               />
                               <span className="text-sm font-medium text-gray-800">Permitir 0% (sem juros)</span>
