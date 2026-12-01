@@ -669,6 +669,31 @@ export const clientesService = {
   // vw_historico_emprestimos_cliente (total_pago_parcelas); corrigir lá quando
   // o corpo da view estiver disponível.
   // ==================================================
+  // ==================================================
+  // ATRASO DO CLIENTE com o crédito parado abatido (30/11/2026)
+  // `fn_atraso_cliente`: por parcela em aberto dos empréstimos em aberto, o
+  // saldo depois de o crédito cobrir as mais antigas e se está atrasada contra
+  // o dia operacional da rota. Falha devolve null: a tela cai na régua antiga.
+  // ==================================================
+  async buscarAtrasoCliente(clienteId: string): Promise<{
+    parcelas: Record<string, boolean>;
+    emprestimos: Record<string, boolean>;
+  } | null> {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc('fn_atraso_cliente', { p_cliente_id: clienteId });
+    if (error) {
+      console.error('❌ atraso do cliente:', error.message);
+      return null;
+    }
+    const parcelas: Record<string, boolean> = {};
+    const emprestimos: Record<string, boolean> = {};
+    for (const r of (data || []) as any[]) {
+      parcelas[r.parcela_id] = !!r.atrasada;
+      emprestimos[r.emprestimo_id] = (emprestimos[r.emprestimo_id] || false) || !!r.atrasada;
+    }
+    return { parcelas, emprestimos };
+  },
+
   async buscarTotalPagoRealLote(emprestimoIds: string[]): Promise<Record<string, number>> {
     if (!emprestimoIds || emprestimoIds.length === 0) return {};
     const supabase = createClient();

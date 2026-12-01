@@ -405,6 +405,8 @@ function CardEmprestimo({
   clienteIdAnexos = null,
   anexoAutorId = null,
   anexoAutorNome = null,
+  atrasoParcelas = null,
+  emAtraso,
 }: {
   emprestimo: EmprestimoHistorico;
   expandido: boolean;
@@ -425,6 +427,10 @@ function CardEmprestimo({
   clienteIdAnexos?: string | null;
   anexoAutorId?: string | null;
   anexoAutorNome?: string | null;
+  /** parcela_id -> atrasada, com o crédito parado abatido (fn_atraso_cliente). */
+  atrasoParcelas?: Record<string, boolean> | null;
+  /** O empréstimo tem parcela atrasada pela mesma régua. undefined = sem a leitura. */
+  emAtraso?: boolean;
 }) {
   // Um comprovante aberto por vez dentro do card.
   const [comprovanteAberto, setComprovanteAberto] = useState<string | null>(null);
@@ -434,6 +440,19 @@ function CardEmprestimo({
   const temParcelasPendentes = parcelas.length === 0 || parcelas.some(p => ['PENDENTE', 'PARCIAL', 'VENCIDO'].includes(p.status));
   const emprestimoAtivo = ['ATIVO', 'VENCIDO'].includes(emprestimo.emprestimo_status);
   const podeQuitarEmprestimo = podeQuitar && liquidacaoId && emprestimoAtivo;
+  // O status gravado mente: o gatilho compara com CURRENT_DATE (UTC) e ignora
+  // o crédito parado. Com a leitura de fn_atraso_cliente (30/11/2026), o selo
+  // de VENCIDO sai dela — pagou a mais em outra parcela, não está atrasado.
+  const statusEmprestimoExibido = emprestimoAtivo && emAtraso !== undefined
+    ? (emAtraso ? 'VENCIDO' : 'ATIVO')
+    : emprestimo.emprestimo_status;
+  const statusParcelaExibido = (parcela: any): string => {
+    const pid = parcela.id ?? parcela.parcela_id;
+    if (!atrasoParcelas || ['PAGO', 'CANCELADO'].includes(parcela.status)) return parcela.status;
+    if (!(pid in atrasoParcelas)) return parcela.status;
+    if (atrasoParcelas[pid]) return 'VENCIDO';
+    return (Number(parcela.valor_pago) || 0) > 0 ? 'PARCIAL' : 'PENDENTE';
+  };
   
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden">
@@ -451,7 +470,7 @@ function CardEmprestimo({
               <span className="font-semibold text-gray-900">
                 {formatarMoeda(emprestimo.valor_principal)}
               </span>
-              <BadgeStatus status={emprestimo.emprestimo_status} tipo="emprestimo" />
+              <BadgeStatus status={statusEmprestimoExibido} tipo="emprestimo" />
             </div>
             <p className="text-sm text-gray-500">
               {formatarData(emprestimo.data_emprestimo)} • {emprestimo.numero_parcelas}x de {formatarMoeda(emprestimo.valor_parcela)}
@@ -566,7 +585,7 @@ function CardEmprestimo({
                               Pago {formatarMoeda(resumo.temAtivos ? resumo.totalPago : parcela.valor_pago)}
                             </div>
                           </div>
-                          <BadgeStatus status={parcela.status} tipo="parcela" />
+                          <BadgeStatus status={statusParcelaExibido(parcela)} tipo="parcela" />
                         </div>
                       </div>
 
@@ -1194,6 +1213,8 @@ export function ModalDetalhesCliente({
   const [emprestimosFinalizados, setEmprestimosFinalizados] = useState<EmprestimoHistorico[]>([]);
   // Total pago real por empréstimo (corrige inflação do crédito) — emprestimo_id -> valor
   const [totalPagoReal, setTotalPagoReal] = useState<Record<string, number>>({});
+  // Atraso com o crédito parado abatido (fn_atraso_cliente). null = sem leitura.
+  const [atraso, setAtraso] = useState<{ parcelas: Record<string, boolean>; emprestimos: Record<string, boolean> } | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [emprestimoExpandido, setEmprestimoExpandido] = useState<string | null>(null);
   const [parcelas, setParcelas] = useState<Record<string, ParcelaView[]>>({});
@@ -1231,8 +1252,14 @@ export function ModalDetalhesCliente({
 
   // Calcular se tem parcela em atraso baseado nos empréstimos ativos
   // Se algum empréstimo está VENCIDO, significa que tem parcelas em atraso
-  const temParcelaEmAtraso = emprestimosAtivos.some(emp => emp.emprestimo_status === 'VENCIDO') || 
-    (cliente?.parcelas_atrasadas || 0) > 0;
+  //
+  // Desde 30/11/2026 sai de fn_atraso_cliente: dia operacional da rota e o
+  // crédito parado abatido. O `emprestimo_status === 'VENCIDO'` é gravado pelo
+  // relógio e não sabe do crédito. Sem a leitura, a régua antiga.
+  const temParcelaEmAtraso = atraso
+    ? Object.values(atraso.emprestimos).some(Boolean)
+    : (emprestimosAtivos.some(emp => emp.emprestimo_status === 'VENCIDO') ||
+       (cliente?.parcelas_atrasadas || 0) > 0);
   
   // Tem empréstimo em dia = tem empréstimo ativo E não tem parcela em atraso
   const temEmprestimoEmDia = emprestimosAtivos.length > 0 && !temParcelaEmAtraso;
@@ -1324,6 +1351,7 @@ export function ModalDetalhesCliente({
       setClienteCompleto(resultado.cliente);
       setEmprestimosAtivos(resultado.emprestimos.ativos);
       setEmprestimosFinalizados(resultado.emprestimos.finalizados);
+      setAtraso(await clientesService.buscarAtrasoCliente(cliente.id));
 
       // Total pago REAL em lote (corrige inflação do crédito) — uma query só
       const todosIds = [
@@ -1872,6 +1900,8 @@ export function ModalDetalhesCliente({
                         totalPagoRealValor={totalPagoReal[emp.emprestimo_id]}
                         pagamentosPorParcela={pagamentosPorParcela[emp.emprestimo_id] || {}}
                         clienteIdAnexos={cliente?.id || null}
+                        atrasoParcelas={atraso?.parcelas ?? null}
+                        emAtraso={atraso ? !!atraso.emprestimos[emp.emprestimo_id] : undefined}
                         anexoAutorId={profile?.user_id || null}
                         anexoAutorNome={profile?.nome || null}
                         onRecarregar={() => recarregarTudo(emp.emprestimo_id)}
@@ -1941,6 +1971,8 @@ export function ModalDetalhesCliente({
                         totalPagoRealValor={totalPagoReal[emp.emprestimo_id]}
                         pagamentosPorParcela={pagamentosPorParcela[emp.emprestimo_id] || {}}
                         clienteIdAnexos={cliente?.id || null}
+                        atrasoParcelas={atraso?.parcelas ?? null}
+                        emAtraso={atraso ? !!atraso.emprestimos[emp.emprestimo_id] : undefined}
                         anexoAutorId={profile?.user_id || null}
                         anexoAutorNome={profile?.nome || null}
                         onFicha={setFichaAberta}
