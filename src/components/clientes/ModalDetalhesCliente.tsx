@@ -62,7 +62,8 @@ import type {
   Segmento,
   HistoricoCliente,
 } from '@/types/clientes';
-import { useTrabalhaCredito } from '@/hooks/useTrabalhaCredito';
+import { useTrabalhaCredito, useParcelasPorVisita } from '@/hooks/useTrabalhaCredito';
+import { ListaVisitas } from '@/components/emprestimos/ListaVisitas';
 
 // =====================================================
 // HELPERS
@@ -436,6 +437,11 @@ function CardEmprestimo({
   const [comprovanteAberto, setComprovanteAberto] = useState<string | null>(null);
   // Rota sem crédito à vista: o pagamento por crédito vira "adiantamento".
   const mostrarCredito = useTrabalhaCredito({ emprestimoId: emprestimo.emprestimo_id });
+  // Rota com "Parcelas por visita" (04/12/2026): a lista abre em Visitas, e
+  // Parcelas segue a um toque — é lá que estão comprovante e estornados.
+  const porVisita = useParcelasPorVisita({ emprestimoId: emprestimo.emprestimo_id });
+  const [vistaLista, setVistaLista] = useState<'visitas' | 'parcelas'>('visitas');
+  const verVisitas = porVisita && vistaLista === 'visitas';
   const percentualPago = emprestimo.percentual_valor_pago || 0;
   const temParcelasPendentes = parcelas.length === 0 || parcelas.some(p => ['PENDENTE', 'PARCIAL', 'VENCIDO'].includes(p.status));
   const emprestimoAtivo = ['ATIVO', 'VENCIDO'].includes(emprestimo.emprestimo_status);
@@ -543,8 +549,33 @@ function CardEmprestimo({
 
           {/* Tabela de Parcelas - já aberta com scroll */}
           <div className="mb-4">
-            <h4 className="text-sm font-medium text-gray-700 mb-2">Parcelas</h4>
-            {carregandoParcelas ? (
+            {porVisita ? (
+              <div className="flex items-center gap-1 mb-2" role="tablist" aria-label="Lista do empréstimo">
+                {([['visitas', 'Visitas'], ['parcelas', 'Parcelas']] as const).map(([k, rot]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={vistaLista === k}
+                    onClick={() => setVistaLista(k)}
+                    className={`px-3 py-1 text-sm rounded-full border ${
+                      vistaLista === k ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    {rot}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <h4 className="text-sm font-medium text-gray-700 mb-2">Parcelas</h4>
+            )}
+            {verVisitas ? (
+              <ListaVisitas
+                emprestimoId={emprestimo.emprestimo_id}
+                valorParcela={Number(emprestimo.valor_parcela) || 0}
+                mostrarCredito={mostrarCredito}
+              />
+            ) : carregandoParcelas ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
               </div>

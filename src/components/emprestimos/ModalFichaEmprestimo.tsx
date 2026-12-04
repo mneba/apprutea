@@ -28,7 +28,8 @@ import {
 } from 'lucide-react';
 import { buscarFicha, type Ficha, type EventoFicha } from '@/services/fichaEmprestimo';
 import { AnexosCliente } from '@/components/clientes/AnexosCliente';
-import { useTrabalhaCredito } from '@/hooks/useTrabalhaCredito';
+import { useTrabalhaCredito, useParcelasPorVisita } from '@/hooks/useTrabalhaCredito';
+import { ListaVisitas } from '@/components/emprestimos/ListaVisitas';
 import { parcelasPagasEquivalentes, fracaoBr } from '@/utils/creditoEmTela';
 
 // ─── Formatação ──────────────────────────────────────────────────────────
@@ -157,10 +158,16 @@ export function ModalFichaEmprestimo({
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
-  const [aba, setAba] = useState<'parcelas' | 'tempo'>('parcelas');
+  const [aba, setAba] = useState<'visitas' | 'parcelas' | 'tempo'>('parcelas');
   const [soAbertas, setSoAbertas] = useState(true);
   // Rota sem crédito à vista: a palavra some e a contagem vira fração.
   const mostrarCredito = useTrabalhaCredito({ emprestimoId: idAtual });
+  // Rota com "Parcelas por visita" (04/12/2026): ganha a aba Visitas, e a
+  // ficha abre nela. Parcelas fica sempre: é a que fecha com o extrato.
+  const porVisita = useParcelasPorVisita({ emprestimoId: idAtual });
+  useEffect(() => {
+    setAba(a => (porVisita && a === 'parcelas' ? 'visitas' : !porVisita && a === 'visitas' ? 'parcelas' : a));
+  }, [porVisita]);
   const [expandido, setExpandido] = useState<string | null>(null);
   const [anexoAberto, setAnexoAberto] = useState<string | null>(null);
 
@@ -408,7 +415,9 @@ export function ModalFichaEmprestimo({
 
               {/* ── Abas ── */}
               <div className="flex gap-1 border-b border-gray-200">
-                {([['parcelas', 'Parcelas'], ['tempo', 'Linha do tempo']] as const).map(([k, rot]) => (
+                {((porVisita
+                  ? [['visitas', 'Visitas'], ['parcelas', 'Parcelas'], ['tempo', 'Linha do tempo']]
+                  : [['parcelas', 'Parcelas'], ['tempo', 'Linha do tempo']]) as ReadonlyArray<readonly ['visitas' | 'parcelas' | 'tempo', string]>).map(([k, rot]) => (
                   <button
                     key={k}
                     type="button"
@@ -424,7 +433,14 @@ export function ModalFichaEmprestimo({
                 ))}
               </div>
 
-              {aba === 'parcelas' ? (
+              {aba === 'visitas' ? (
+                <ListaVisitas
+                  emprestimoId={idAtual}
+                  valorParcela={valorParcelaEmp}
+                  mostrarCredito={mostrarCredito}
+                  alturaMax="max-h-[32rem]"
+                />
+              ) : aba === 'parcelas' ? (
                 <>
                   <div className="flex gap-2">
                     <button

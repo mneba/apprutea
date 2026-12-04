@@ -32,6 +32,8 @@ export interface RotaResumo {
   trabalha_domingo?: boolean;
   /** Parametro de TELA: false esconde o credito. Ver sql/2026-11-18_rota_trabalha_credito.sql. */
   trabalha_credito?: boolean;
+  /** Parametro de TELA: lista do emprestimo por visita. Ver sql/2026-12-04_parcelas_por_visita.sql. */
+  parcelas_por_visita?: boolean;
   veiculo_tipo?: 'CARRO' | 'MOTO' | null;
   veiculo_cor?: string | null;
   veiculo_placa?: string | null;

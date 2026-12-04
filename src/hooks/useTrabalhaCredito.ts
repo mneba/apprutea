@@ -22,23 +22,37 @@ import { createClient } from '@/lib/supabase/client';
 
 const supabase = createClient();
 const TTL_MS = 60_000;
-const porRota = new Map<string, { valor: boolean; em: number }>();
+
+/** Os dois parâmetros de TELA da rota, lidos juntos e com o mesmo cache. */
+interface ParametrosTela { credito: boolean; visita: boolean }
+const PADRAO: ParametrosTela = { credito: true, visita: false };
+const porRota = new Map<string, { valor: ParametrosTela; em: number }>();
 const rotaDoEmprestimo = new Map<string, string>();
 
-async function lerPorRota(rotaId: string): Promise<boolean> {
+// Falha de leitura cai no padrão: crédito à mostra (esconder tira dinheiro da
+// tela) e lista por PARCELA (a tela de antes de 04/12/2026). Se a coluna
+// parcelas_por_visita ainda não existir no banco, lê só o crédito.
+async function lerParametros(rotaId: string): Promise<ParametrosTela> {
   const c = porRota.get(rotaId);
   if (c && Date.now() - c.em < TTL_MS) return c.valor;
+  let v: ParametrosTela = PADRAO;
   const { data, error } = await supabase
     .from('rotas')
-    .select('trabalha_credito')
+    .select('trabalha_credito, parcelas_por_visita')
     .eq('id', rotaId)
     .single();
-  const v = error ? true : (data as { trabalha_credito?: boolean } | null)?.trabalha_credito !== false;
+  if (!error && data) {
+    const d = data as { trabalha_credito?: boolean; parcelas_por_visita?: boolean };
+    v = { credito: d.trabalha_credito !== false, visita: d.parcelas_por_visita === true };
+  } else {
+    const r = await supabase.from('rotas').select('trabalha_credito').eq('id', rotaId).single();
+    if (!r.error && r.data) v = { credito: (r.data as { trabalha_credito?: boolean }).trabalha_credito !== false, visita: false };
+  }
   porRota.set(rotaId, { valor: v, em: Date.now() });
   return v;
 }
 
-async function lerPorEmprestimo(emprestimoId: string): Promise<boolean> {
+async function lerPorEmprestimo(emprestimoId: string): Promise<ParametrosTela> {
   let rotaId = rotaDoEmprestimo.get(emprestimoId);
   if (!rotaId) {
     const { data, error } = await supabase
@@ -46,30 +60,45 @@ async function lerPorEmprestimo(emprestimoId: string): Promise<boolean> {
       .select('rota_id')
       .eq('id', emprestimoId)
       .single();
-    if (error || !data?.rota_id) return true;
+    if (error || !data?.rota_id) return PADRAO;
     rotaId = data.rota_id as string;
     rotaDoEmprestimo.set(emprestimoId, rotaId);
   }
-  return lerPorRota(rotaId);
+  return lerParametros(rotaId);
 }
 
-export function useTrabalhaCredito(alvo: { rotaId?: string | null; emprestimoId?: string | null }): boolean {
+type Alvo = { rotaId?: string | null; emprestimoId?: string | null };
+
+function useParametrosTela(alvo: Alvo): ParametrosTela {
   const { rotaId, emprestimoId } = alvo;
-  const [valor, setValor] = useState<boolean>(() => {
+  const [valor, setValor] = useState<ParametrosTela>(() => {
     const c = rotaId ? porRota.get(rotaId) : undefined;
-    return c?.valor ?? true;
+    return c?.valor ?? PADRAO;
   });
 
   useEffect(() => {
-    if (!rotaId && !emprestimoId) { setValor(true); return; }
+    if (!rotaId && !emprestimoId) { setValor(PADRAO); return; }
     let vivo = true;
-    const p = rotaId ? lerPorRota(rotaId) : lerPorEmprestimo(emprestimoId as string);
+    const p = rotaId ? lerParametros(rotaId) : lerPorEmprestimo(emprestimoId as string);
     p.then(
       v => { if (vivo) setValor(v); },
-      () => { if (vivo) setValor(true); },
+      () => { if (vivo) setValor(PADRAO); },
     );
     return () => { vivo = false; };
   }, [rotaId, emprestimoId]);
 
   return valor;
+}
+
+export function useTrabalhaCredito(alvo: Alvo): boolean {
+  return useParametrosTela(alvo).credito;
+}
+
+/**
+ * `rotas.parcelas_por_visita` (04/12/2026): a lista do empréstimo mostra uma
+ * linha por VISITA em vez de uma por parcela. Só tela; o pagamento continua
+ * linear. Falha de leitura devolve `false` — a lista por parcela de sempre.
+ */
+export function useParcelasPorVisita(alvo: Alvo): boolean {
+  return useParametrosTela(alvo).visita;
 }

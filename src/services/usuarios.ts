@@ -516,7 +516,7 @@ export const usuariosService = {
     // Adiciona empresa ao novo admin e promove para ADMIN
     const { data: perfil } = await supabase
       .from('user_profiles')
-      .select('admin_empresa_ids')
+      .select('admin_empresa_ids, tipo_usuario')
       .eq('user_id', userId)
       .single();
 
@@ -525,11 +525,14 @@ export const usuariosService = {
       ? adminEmpresas
       : [...adminEmpresas, empresaId];
 
+    // ⚠ SUPER_ADMIN continua SUPER_ADMIN ao virar titular. Esta linha gravava
+    // 'ADMIN' fixo, e em 01/12/2026 tirou o SUPER_ADMIN do Julio quando ele se
+    // marcou titular de uma empresa -- o outro lado do caso da Paola (12/11).
     const { error: erroNovo } = await supabase
       .from('user_profiles')
       .update({
         admin_empresa_ids: novasEmpresas,
-        tipo_usuario: 'ADMIN',
+        tipo_usuario: perfil?.tipo_usuario === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'ADMIN',
       })
       .eq('user_id', userId);
     if (erroNovo) throw erroNovo;

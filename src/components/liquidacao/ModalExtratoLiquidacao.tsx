@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { LiquidacaoDiaria } from '@/types/liquidacao';
-import { useTrabalhaCredito } from '@/hooks/useTrabalhaCredito';
+import { useTrabalhaCredito, useParcelasPorVisita } from '@/hooks/useTrabalhaCredito';
 import { useUser } from '@/contexts/UserContext';
 
 // =====================================================
@@ -97,7 +97,7 @@ interface CreditoLiquido {
  * Mesma regra nos dois extratos (web ModalExtratoLiquidacao e app
  * LiquidacaoDetalhes) — mudou num, muda no outro.
  */
-function fraseParcial(linhas: PagamentoParcela[]): string {
+function fraseParcial(linhas: PagamentoParcela[], semNumero = false): string {
   const porParcela = new Map<number, PagamentoParcela[]>();
   for (const pg of linhas) {
     const n = Number(pg.numero_parcela || 0);
@@ -113,12 +113,16 @@ function fraseParcial(linhas: PagamentoParcela[]): string {
     if (valorParcela <= 0) continue;
     const acumulado = Number(ult.valor_pago_total || 0);
     if (acumulado < valorParcela - 0.005) {
-      partes.push(`parcela ${n} parcial: faltam ${formatarMoeda(valorParcela - acumulado)}`);
+      partes.push(semNumero
+        ? `parcial: faltam ${formatarMoeda(valorParcela - acumulado)}`
+        : `parcela ${n} parcial: faltam ${formatarMoeda(valorParcela - acumulado)}`);
       continue;
     }
     if (Number(pri.valor_credito_usado || 0) > 0) continue;
     const jaTinha = Number(pri.valor_pago_total || 0) - Number(pri.valor_pago_atual || 0);
-    if (jaTinha > 0.005) partes.push(`completou a parcela ${n} (já tinha ${formatarMoeda(jaTinha)})`);
+    if (jaTinha > 0.005) partes.push(semNumero
+      ? `completou uma parcela (já tinha ${formatarMoeda(jaTinha)})`
+      : `completou a parcela ${n} (já tinha ${formatarMoeda(jaTinha)})`);
   }
   return partes.join(' · ');
 }
@@ -332,6 +336,9 @@ export function ModalExtratoLiquidacao({
   // Rota sem crédito à vista: as frases de crédito saem. O dinheiro de cada
   // linha já é líquido dele, então os totais não mudam.
   const mostrarCredito = useTrabalhaCredito({ rotaId: liquidacao?.rota_id });
+  // Rota com "Parcelas por visita" (04/12/2026): o extrato não diz QUAL
+  // parcela — o pagamento cai na mais antiga, não na "da visita". Diz quantas.
+  const porVisita = useParcelasPorVisita({ rotaId: liquidacao?.rota_id });
   const [registros, setRegistros] = useState<MovimentoFinanceiro[]>([]);
   const [auditoria, setAuditoria] = useState<EventoAuditoria[]>([]);
   const [pagamentos, setPagamentos] = useState<PagamentoParcela[]>([]);
@@ -908,7 +915,9 @@ export function ModalExtratoLiquidacao({
     opQuitacao: string | null;
   };
   const linhasCobranca: LinhaCob[] = (() => {
-    const subParcelas = (nums: number[]) => (nums.length === 1 ? `parcela ${nums[0]}` : fraseParcelas(nums));
+    const subParcelas = (nums: number[]) => (porVisita
+      ? `${nums.length} ${nums.length === 1 ? 'parcela' : 'parcelas'}`
+      : nums.length === 1 ? `parcela ${nums[0]}` : fraseParcelas(nums));
     const out: LinhaCob[] = recebimentos.map((rec) => ({
       key: rec.key,
       nome: rec.nomeCliente,
@@ -920,7 +929,7 @@ export function ModalExtratoLiquidacao({
       gerado: rec.linhas.reduce((s, pg) => s + creditoLiquido(pg).excedente, 0),
       nota: rec.linhas.map((pg) => fraseCredito(creditoLiquido(pg), mostrarCredito)).join('').replace(/^ · /, ''),
       soCredito: 0,
-      parcial: fraseParcial(rec.linhas),
+      parcial: fraseParcial(rec.linhas, porVisita),
       opQuitacao: rec.linhas.find((pg) => pg.tipo_operacao === 'QUITACAO')?.operacao_id || null,
     }));
     // Recebimento SÓ de crédito, de empréstimo sem linha em dinheiro no dia:

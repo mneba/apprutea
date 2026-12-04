@@ -106,7 +106,7 @@ const menuGroups: MenuGroup[] = [
   {
     title: 'Administração',
     items: [
-      { key: 'liberacoes', label: 'Central de Liberações', icon: <ShieldCheck className="w-5 h-5" />, href: '/liberacoes', roles: ['SUPER_ADMIN', 'ADMIN'], modulo: 'CENTRAL_LIBERACOES' },
+      { key: 'liberacoes', label: 'Central de Liberações', icon: <ShieldCheck className="w-5 h-5" />, href: '/liberacoes', modulo: 'CENTRAL_LIBERACOES' }, // sem roles: a permissão do módulo decide (02/12/2026)
       { key: 'usuarios', label: 'Usuários e Permissões', icon: <Settings className="w-5 h-5" />, href: '/usuarios', roles: ['SUPER_ADMIN', 'ADMIN'], modulo: 'GESTAO_USUARIOS' },
       { key: 'categorias-financeiras', label: 'Categorias Financeiras', icon: <Tag className="w-5 h-5" />, href: '/categorias-financeiras', roles: ['SUPER_ADMIN'], sempreAtivo: true },
       // `sempreAtivo` pelo mesmo motivo de Relatórios: a tela escolhe o

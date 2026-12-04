@@ -129,6 +129,7 @@ export default function OrganizacaoPage() {
   const [vendedorRotaId, setVendedorRotaId] = useState('');
   const [trabalhaDomingo, setTrabalhaDomingo] = useState(false);
   const [trabalhaCredito, setTrabalhaCredito] = useState(false);
+  const [parcelasPorVisita, setParcelasPorVisita] = useState(false);
   const [veiculoTipo, setVeiculoTipo] = useState<'' | 'CARRO' | 'MOTO'>('');
   const [veiculoCor, setVeiculoCor] = useState('');
   const [veiculoPlaca, setVeiculoPlaca] = useState('');
@@ -396,6 +397,7 @@ export default function OrganizacaoPage() {
     setVendedorRotaId('');
     setTrabalhaDomingo(false);
     setTrabalhaCredito(false);
+    setParcelasPorVisita(false);
     setVeiculoTipo('');
     setVeiculoCor('');
     setVeiculoPlaca('');
@@ -418,6 +420,7 @@ export default function OrganizacaoPage() {
     setVendedorRotaId(rota.vendedor_id || '');
     setTrabalhaDomingo(rota.trabalha_domingo ?? false);
     setTrabalhaCredito(rota.trabalha_credito ?? false);
+    setParcelasPorVisita(rota.parcelas_por_visita ?? false);
     setVeiculoTipo((rota.veiculo_tipo as 'CARRO' | 'MOTO' | null) || '');
     setVeiculoCor(rota.veiculo_cor || '');
     setVeiculoPlaca(rota.veiculo_placa || '');
@@ -546,6 +549,7 @@ export default function OrganizacaoPage() {
           vendedor_id: vendedorRotaId || null,
           trabalha_domingo: trabalhaDomingo,
           trabalha_credito: trabalhaCredito,
+          parcelas_por_visita: parcelasPorVisita,
           veiculo_tipo: veiculoTipo || null,
           veiculo_cor: veiculoCor.trim() || null,
           veiculo_placa: veiculoPlaca.trim() || null,
@@ -569,6 +573,7 @@ export default function OrganizacaoPage() {
           vendedor_id: vendedorRotaId || undefined,
           trabalha_domingo: trabalhaDomingo,
           trabalha_credito: trabalhaCredito,
+          parcelas_por_visita: parcelasPorVisita,
           veiculo_tipo: veiculoTipo || null,
           veiculo_cor: veiculoCor.trim() || null,
           veiculo_placa: veiculoPlaca.trim() || null,
@@ -1708,6 +1713,36 @@ export default function OrganizacaoPage() {
                   >
                     <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
                       trabalhaCredito ? 'translate-x-6' : 'translate-x-0.5'
+                    }`} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Parcelas por visita — parâmetro de TELA (04/12/2026). A lista do
+                  empréstimo, no app e no web, passa a ter uma linha por visita.
+                  O pagamento continua indo para a parcela mais antiga em aberto. */}
+              <div className="pt-4 border-t border-gray-100">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-700">Parcelas por visita</p>
+                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                      {parcelasPorVisita
+                        ? 'O vendedor vê uma linha por dia de cobrança (pagou ou não pagou), em vez de uma por parcela. O pagamento continua indo para a parcela mais antiga em aberto.'
+                        : 'O vendedor vê uma linha por parcela.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={parcelasPorVisita}
+                    aria-label="Parcelas por visita"
+                    onClick={() => setParcelasPorVisita(v => !v)}
+                    className={`relative flex-shrink-0 w-12 h-6 rounded-full transition-colors ${
+                      parcelasPorVisita ? 'bg-green-500' : 'bg-gray-300'
+                    }`}
+                  >
+                    <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                      parcelasPorVisita ? 'translate-x-6' : 'translate-x-0.5'
                     }`} />
                   </button>
                 </div>
