@@ -61,7 +61,7 @@ function Celular({ titulo, rodape, children }: { titulo: string; rodape: string;
             <div className="rounded-lg bg-blue-800 text-white px-2.5 py-2 flex flex-col gap-1.5">
               <div className="flex justify-between gap-2">
                 <div>
-                  <p className="text-[10px] text-white/70">Empréstimo</p>
+                  <p className="text-[10px] text-white/70">Total com juros</p>
                   <p className="font-bold text-[15px] tabular-nums">720,00</p>
                 </div>
                 <div className="text-[10px] text-white/80 flex flex-col justify-center gap-0.5">
@@ -69,8 +69,9 @@ function Celular({ titulo, rodape, children }: { titulo: string; rodape: string;
                   <span className="flex justify-between gap-3">Restante <b className="text-white tabular-nums">534,00</b></span>
                 </div>
               </div>
+              <p className="text-[10px] text-white/80">600,00 emprestado · 20 × 36,00 · diário</p>
               <div className="h-1.5 rounded-full bg-white/25 overflow-hidden"><div className="h-full bg-emerald-400" style={{ width: '26%' }} /></div>
-              <p className="text-[10px] text-white/85">{rodape}</p>
+              {!!rodape && <p className="text-[10px] text-white/85">{rodape}</p>}
             </div>
             {children}
           </div>
@@ -150,13 +151,19 @@ export default function AjudaParcelasPorVisita() {
                   </div>
                 </Celular>
 
-                <Celular titulo="Ligado · por visita" rodape="5,1 de 20 parcelas">
-                  <div className="grid grid-cols-3 border border-gray-200 rounded-md overflow-hidden text-center">
-                    <div className="py-1"><p className="text-base font-bold text-green-600">2</p><p className="text-[8px] uppercase tracking-wide text-gray-500">Completas</p></div>
-                    <div className="py-1 border-l border-gray-200"><p className="text-base font-bold text-amber-600">3</p><p className="text-[8px] uppercase tracking-wide text-gray-500">Parciais</p></div>
-                    <div className="py-1 border-l border-gray-200"><p className="text-base font-bold text-red-600">1</p><p className="text-[8px] uppercase tracking-wide text-gray-500">Não pagas</p></div>
+                <Celular titulo="Ligado · por visita" rodape="">
+                  <div className="border border-gray-200 rounded-md overflow-hidden">
+                    <div className="flex justify-center gap-4 py-1 bg-gray-100 border-b border-gray-200">
+                      <span className="flex items-baseline gap-1"><b className="text-[14px] font-extrabold text-gray-900">6</b><span className="text-[8px] font-semibold uppercase tracking-wide text-gray-600">visitas</span></span>
+                      <span className="flex items-baseline gap-1"><b className="text-[14px] font-extrabold text-gray-900">5</b><span className="text-[8px] font-semibold uppercase tracking-wide text-gray-600">pagamentos</span></span>
+                    </div>
+                    <div className="grid grid-cols-3 text-center">
+                      <div className="py-1"><p className="text-base font-bold text-green-600">2</p><p className="text-[8px] uppercase tracking-wide text-gray-500">Completas</p></div>
+                      <div className="py-1 border-l border-gray-200"><p className="text-base font-bold text-amber-600">3</p><p className="text-[8px] uppercase tracking-wide text-gray-500">Parciais</p></div>
+                      <div className="py-1 border-l border-gray-200"><p className="text-base font-bold text-red-600">1</p><p className="text-[8px] uppercase tracking-wide text-gray-500">Não pagas</p></div>
+                    </div>
                   </div>
-                  <p className="text-[10px] text-gray-500 -mt-1">6 visitas · a de hoje ainda em aberto</p>
+                  <p className="text-[9px] text-gray-500 -mt-1">a de hoje ainda em aberto</p>
                   <div className="border border-gray-200 rounded-md overflow-hidden">
                     {VISITAS.map((v, i) => {
                       const [cls, rot] = PILULA[v.tipo];
@@ -176,27 +183,6 @@ export default function AjudaParcelasPorVisita() {
                     })}
                   </div>
                 </Celular>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div>
-                  <h4 className="font-semibold text-gray-900 mb-1.5">O que muda</h4>
-                  <ul className="list-disc pl-5 space-y-1">
-                    <li><b className="text-gray-900">Diário:</b> cada dia em que a rota abriu é uma visita. Dia sem liquidação não conta contra o cliente.</li>
-                    <li><b className="text-gray-900">Semanal, quinzenal e mensal:</b> uma visita por vencimento. Pagamento feito em outro dia entra na visita mais próxima.</li>
-                    <li>A visita de hoje sem pagamento <b className="text-gray-900">não é falta</b> até o dia fechar.</li>
-                    <li>Os textos de pagamento, estorno, recibo e extrato <b className="text-gray-900">deixam de dizer o número da parcela</b>. O recibo mostra a data e quantas parcelas já foram pagas.</li>
-                    <li>Rota migrada: os pagamentos do sistema anterior aparecem numa linha só, no topo.</li>
-                  </ul>
-                </div>
-                <div>
-                  <h4 className="font-semibold text-gray-900 mb-1.5">O que não muda</h4>
-                  <ul className="list-disc pl-5 space-y-1">
-                    <li>O pagamento continua indo para a <b className="text-gray-900">parcela mais antiga em aberto</b>. Na visita 4 do exemplo, os 72,00 completaram a parcela 2, pagaram a 3 e adiantaram 30,00 da 4.</li>
-                    <li>Estorno, caixa, extrato e relatórios continuam iguais.</li>
-                    <li>A lista por parcela segue a um toque (seletor <b className="text-gray-900">Visitas | Parcelas</b>), com o detalhe e o comprovante de cada uma.</li>
-                  </ul>
-                </div>
               </div>
 
               <p className="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2">

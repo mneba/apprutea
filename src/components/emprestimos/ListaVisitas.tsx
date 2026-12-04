@@ -101,25 +101,38 @@ export function ListaVisitas({
 
   return (
     <div className="space-y-3">
-      {/* Placar: visitas, não parcelas. Hoje sem pagamento não é falta. */}
-      <div className="grid grid-cols-3 border border-gray-200 rounded-lg overflow-hidden bg-white">
-        <div className="py-2 text-center">
-          <p className="text-xl font-semibold text-green-600 tabular-nums">{r.completas}</p>
-          <p className="text-[11px] uppercase tracking-wide text-gray-500">Completas</p>
+      {/* Placar (variante A, 04/12/2026): uma caixa só. Em cima, os dois
+          totais do sistema anterior ("13 visitas · 10 pagamentos"; pagamento
+          = visita com dinheiro); embaixo, como as visitas se dividem. */}
+      <div>
+        <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 px-3 py-2 bg-gray-100 border-b border-gray-200">
+            <span className="flex items-baseline gap-1.5">
+              <b className="text-xl font-extrabold text-gray-900 tabular-nums">{r.visitas}</b>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-600">visita{r.visitas === 1 ? '' : 's'}</span>
+            </span>
+            <span className="flex items-baseline gap-1.5">
+              <b className="text-xl font-extrabold text-gray-900 tabular-nums">{r.completas + r.parciais}</b>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-600">pagamento{r.completas + r.parciais === 1 ? '' : 's'}</span>
+            </span>
+          </div>
+          <div className="grid grid-cols-3">
+            <div className="py-2 text-center">
+              <p className="text-xl font-semibold text-green-600 tabular-nums">{r.completas}</p>
+              <p className="text-[11px] uppercase tracking-wide text-gray-500">Completas</p>
+            </div>
+            <div className="py-2 text-center border-l border-gray-200">
+              <p className="text-xl font-semibold text-amber-600 tabular-nums">{r.parciais}</p>
+              <p className="text-[11px] uppercase tracking-wide text-gray-500">Parciais</p>
+            </div>
+            <div className="py-2 text-center border-l border-gray-200">
+              <p className="text-xl font-semibold text-red-600 tabular-nums">{r.naoPagas}</p>
+              <p className="text-[11px] uppercase tracking-wide text-gray-500">Não pagas</p>
+            </div>
+          </div>
         </div>
-        <div className="py-2 text-center border-l border-gray-200">
-          <p className="text-xl font-semibold text-amber-600 tabular-nums">{r.parciais}</p>
-          <p className="text-[11px] uppercase tracking-wide text-gray-500">Parciais</p>
-        </div>
-        <div className="py-2 text-center border-l border-gray-200">
-          <p className="text-xl font-semibold text-red-600 tabular-nums">{r.naoPagas}</p>
-          <p className="text-[11px] uppercase tracking-wide text-gray-500">Não pagas</p>
-        </div>
+        {r.hojeAberto && <p className="text-xs text-gray-500 mt-1">a de hoje ainda em aberto</p>}
       </div>
-      <p className="text-xs text-gray-500">
-        {r.visitas} visita{r.visitas === 1 ? '' : 's'}
-        {r.hojeAberto ? ' · a de hoje ainda em aberto' : ''}
-      </p>
 
       {linhas.length === 0 ? (
         <p className="text-center text-gray-500 py-4">Nenhuma visita ainda.</p>
