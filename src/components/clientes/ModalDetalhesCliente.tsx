@@ -530,7 +530,12 @@ function CardEmprestimo({
             </div>
             <div className="bg-white p-3 rounded-lg">
               <p className="text-xs text-gray-500">Saldo Restante</p>
-              <p className="font-semibold text-amber-600">{formatarMoeda(emprestimo.total_saldo_parcelas)}</p>
+              {/* `emprestimos.valor_saldo`, LÍQUIDO do crédito parado — o que o
+                  cliente deve de fato. `total_saldo_parcelas` é a soma BRUTA
+                  das parcelas: o Fabio de Jesus (2.2 Pegassus) pagava 54 em
+                  parcela de 36 e aparecia devendo 216 quando devia 32 (Julio,
+                  04/12/2026; 184 clientes da PrimeCred). */}
+              <p className="font-semibold text-amber-600">{formatarMoeda(emprestimo.valor_saldo ?? emprestimo.total_saldo_parcelas)}</p>
             </div>
             <div className="bg-white p-3 rounded-lg">
               <p className="text-xs text-gray-500">Taxa de Juros</p>
