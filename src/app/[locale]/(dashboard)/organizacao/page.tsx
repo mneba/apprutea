@@ -33,6 +33,7 @@ import type { PreviaResetRota } from '@/services/organizacao';
 import { usuariosService } from '@/services/usuarios';
 import type { EmpresaResumo, RotaResumo, ResumoGeral, VendedorDisponivel, Socio, Cidade } from '@/types/organizacao';
 import ModalGerenciarCidades from '@/components/organizacao/ModalGerenciarCidades';
+import AjudaParcelasPorVisita from '@/components/organizacao/AjudaParcelasPorVisita';
 import { ExcluirCadastro } from '@/components/ui/ExcluirCadastro';
 
 type ViewMode = 'empresas' | 'rotas';
@@ -397,7 +398,8 @@ export default function OrganizacaoPage() {
     setVendedorRotaId('');
     setTrabalhaDomingo(false);
     setTrabalhaCredito(false);
-    setParcelasPorVisita(false);
+    // Rota nova nasce com a visão por visita (Mauricio, 04/12/2026).
+    setParcelasPorVisita(true);
     setVeiculoTipo('');
     setVeiculoCor('');
     setVeiculoPlaca('');
@@ -1724,7 +1726,10 @@ export default function OrganizacaoPage() {
               <div className="pt-4 border-t border-gray-100">
                 <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-gray-700">Parcelas por visita</p>
+                    <div className="flex items-center gap-1">
+                      <p className="text-sm font-semibold text-gray-700">Parcelas por visita</p>
+                      <AjudaParcelasPorVisita />
+                    </div>
                     <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
                       {parcelasPorVisita
                         ? 'O vendedor vê uma linha por dia de cobrança (pagou ou não pagou), em vez de uma por parcela. O pagamento continua indo para a parcela mais antiga em aberto.'

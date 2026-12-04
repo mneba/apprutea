@@ -705,7 +705,8 @@ export const organizacaoService = {
         vendedor_id: dados.vendedor_id,
         trabalha_domingo: dados.trabalha_domingo ?? false,
         trabalha_credito: dados.trabalha_credito ?? false,
-        parcelas_por_visita: dados.parcelas_por_visita ?? false,
+        // Rota nova nasce com a visão por visita (Mauricio, 04/12/2026).
+        parcelas_por_visita: dados.parcelas_por_visita ?? true,
         veiculo_tipo: dados.veiculo_tipo ?? null,
         veiculo_cor: dados.veiculo_cor ?? null,
         veiculo_placa: dados.veiculo_placa ?? null,
