@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { InputNumero } from '@/components/ui/InputNumero';
+import { somarDias } from '@/utils/dateFormat';
 
 // =====================================================
 // TIPOS
@@ -210,10 +211,19 @@ export function CardEdicaoEmprestimo({
     return { juros, valorTotal, valorParcela, saldoParaNovas, qtdNovas };
   }, [valorPrincipal, taxaJuros, numeroParcelas, redistrib]);
 
-  // Data mínima da primeira parcela = data da LIQUIDAÇÃO aberta.
-  // (fallback para hoje-local apenas enquanto a liquidação não carregou)
+  // `dataMinima` = o dia da LIQUIDAÇÃO aberta (fallback hoje-local enquanto
+  // não carrega). Até 04/12/2026 era o MÍNIMO da data — e corrigir o dia de
+  // cobrança de um empréstimo de novembro jogava as parcelas recriadas para
+  // dezembro, fora da sequência (Julio: Thais Caroline, 2.2 Pegassus; Leticia
+  // de Paula, 2.7 Artemis). Agora ela só AVISA: parcela antes do dia aberto
+  // nasce vencida. O limite de verdade é a sequência: a primeira recriada não
+  // vem antes da última parcela que fica. A função nunca teve essa trava.
   const [dataLiquidacao, setDataLiquidacao] = useState<string | null>(null);
   const dataMinima = dataLiquidacao || hojeLocalISO();
+  // Dia seguinte à última parcela que FICA (com pagamento); sem nenhuma, o
+  // 1º vencimento atual. null enquanto a consulta não volta.
+  const [limiteSequencia, setLimiteSequencia] = useState<string | null>(null);
+  const dataLimite = limiteSequencia || dataMinima;
 
   // ---------------------------------------------------------------
   // REGRAS DE VALIDAÇÃO DA ALTERAÇÃO
@@ -331,7 +341,7 @@ export function CardEdicaoEmprestimo({
         // E não é o status: `PARCIAL` é parcela com pagamento e entra aqui.
         const { data: todas } = await supabase
           .from('emprestimo_parcelas')
-          .select('valor_pago, valor_saldo, valor_parcela, saldo_excedente, pagamentos_parcelas(id)')
+          .select('valor_pago, valor_saldo, valor_parcela, saldo_excedente, data_vencimento, pagamentos_parcelas(id)')
           .eq('emprestimo_id', emprestimo.id);
         const parc = (todas || []).filter(
           (p: any) =>
@@ -339,6 +349,11 @@ export function CardEdicaoEmprestimo({
             (Array.isArray(p.pagamentos_parcelas) ? p.pagamentos_parcelas.length : 0) > 0
         );
         if (!cancelado && Array.isArray(todas)) {
+          const vencFica = parc.map((p: any) => String(p.data_vencimento || '')).filter(Boolean).sort();
+          const vencTodas = (todas as any[]).map(p => String(p.data_vencimento || '')).filter(Boolean).sort();
+          setLimiteSequencia(
+            vencFica.length ? somarDias(vencFica[vencFica.length - 1], 1) : (vencTodas[0] || null)
+          );
           setRedistrib({
             qtdFicam: parc.length,
             // O que JÁ ABATEU a dívida: face coberta + crédito parado — o
@@ -421,8 +436,10 @@ export function CardEdicaoEmprestimo({
     if ((mudouFrequencia || mudouValores) && !dataPrimeiraParcela)
       return 'Informe a data da primeira parcela pendente.';
 
-    if (dataPrimeiraParcela && dataPrimeiraParcela < dataMinima)
-      return `A data da primeira parcela não pode ser anterior à data da liquidação (${dataMinima.split('-').reverse().join('/')}).`;
+    if (dataPrimeiraParcela && dataPrimeiraParcela < dataLimite)
+      return limiteSequencia
+        ? `A primeira parcela recriada não pode vir antes de ${dataLimite.split('-').reverse().join('/')}: as parcelas já pagas ficam como estão, e a sequência continua depois delas.`
+        : `A data da primeira parcela não pode ser anterior a ${dataLimite.split('-').reverse().join('/')}.`;
 
     if (valorPrincipal <= 0) return 'O valor principal deve ser maior que zero.';
 
@@ -890,16 +907,22 @@ export function CardEdicaoEmprestimo({
                 type="date"
                 value={dataPrimeiraParcela}
                 onChange={(e) => setDataPrimeiraParcela(e.target.value)}
-                min={dataMinima}
+                min={dataLimite}
                 className="w-full px-3 py-2 border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-sm bg-white"
                 required
               />
               <p className="mt-1 text-xs text-amber-600">
                 Esta data será usada como base para recalcular todas as parcelas pendentes.
-                {dataLiquidacao && (
-                  <> Mínimo permitido: {dataLiquidacao.split('-').reverse().join('/')} (data da liquidação aberta).</>
+                {limiteSequencia && (
+                  <> Pode ser a partir de {limiteSequencia.split('-').reverse().join('/')}, para manter a sequência original.</>
                 )}
               </p>
+              {!!dataPrimeiraParcela && dataPrimeiraParcela < dataMinima && dataPrimeiraParcela >= dataLimite && (
+                <p className="mt-1 text-xs font-medium text-amber-800">
+                  Data antes do dia aberto ({dataMinima.split('-').reverse().join('/')}): as parcelas que vencem antes dele
+                  já nascem vencidas e entram na cobrança como atrasadas.
+                </p>
+              )}
             </div>
           )}
 
