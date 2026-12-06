@@ -64,6 +64,8 @@ import type {
 } from '@/types/clientes';
 import { useTrabalhaCredito, useParcelasPorVisita } from '@/hooks/useTrabalhaCredito';
 import { ListaVisitas } from '@/components/emprestimos/ListaVisitas';
+import { parcelaDeValorUnico } from '@/utils/creditoEmTela';
+import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
 
 // =====================================================
 // HELPERS
@@ -479,7 +481,11 @@ function CardEmprestimo({
               <BadgeStatus status={statusEmprestimoExibido} tipo="emprestimo" />
             </div>
             <p className="text-sm text-gray-500">
-              {formatarData(emprestimo.data_emprestimo)} • {emprestimo.numero_parcelas}x de {formatarMoeda(emprestimo.valor_parcela)}
+              {/* Depois de uma alteração com parcela paga, as parcelas têm dois
+                  valores (06/12/2026): "14x de 70" não fecha nos 520. */}
+              {formatarData(emprestimo.data_emprestimo)} • {parcelaDeValorUnico(emprestimo.numero_parcelas, Number(emprestimo.valor_parcela), Number(emprestimo.valor_total))
+                ? `${emprestimo.numero_parcelas}x de ${formatarMoeda(emprestimo.valor_parcela)}`
+                : `${emprestimo.numero_parcelas} parcelas · pendentes de ${formatarMoeda(emprestimo.valor_parcela)}`}
             </p>
           </div>
         </div>
@@ -848,6 +854,13 @@ function FormularioEdicao({
     foto_url: cliente.foto_url || '',
   });
 
+  // CPF/CNPJ no Brasil (06/12/2026): só quando o documento MUDA -- documento
+  // antigo inválido não trava a edição de outro campo. Fuso da empresa
+  // selecionada; o banco confere de novo (fn_atualizar_cliente).
+  const { localizacao: localizacaoDoc } = useUser();
+  const erroDocumento = erroDocumentoBr(
+    form.documento, fusoNoBrasil((localizacaoDoc?.empresa as any)?.timezone), cliente.documento || '');
+
   // Permissão para alterar status do cliente (módulo GESTAO_CLIENTES, ação 'eliminar')
   const { podeAcessar: podeAlterarStatus } = usePermissaoModulo('GESTAO_CLIENTES', 'eliminar');
 
@@ -986,9 +999,11 @@ function FormularioEdicao({
             type="text"
             value={form.documento}
             onChange={(e) => handleChange('documento', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+              erroDocumento ? 'border-red-400 bg-red-50' : 'border-gray-300'}`}
             placeholder="000.000.000-00"
           />
+          {erroDocumento && <p className="mt-1 text-xs text-red-600">{erroDocumento}</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Segmento</label>
@@ -1203,7 +1218,7 @@ function FormularioEdicao({
         </button>
         <button
           onClick={() => onSalvar({ ...form, status: statusCliente })}
-          disabled={salvando || !form.nome.trim() || emailInvalido(form.email)}
+          disabled={salvando || !form.nome.trim() || emailInvalido(form.email) || !!erroDocumento}
           className="px-4 py-2 text-white bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {salvando ? (

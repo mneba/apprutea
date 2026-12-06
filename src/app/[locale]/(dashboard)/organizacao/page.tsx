@@ -35,6 +35,7 @@ import type { EmpresaResumo, RotaResumo, ResumoGeral, VendedorDisponivel, Socio,
 import ModalGerenciarCidades from '@/components/organizacao/ModalGerenciarCidades';
 import AjudaParcelasPorVisita from '@/components/organizacao/AjudaParcelasPorVisita';
 import { ExcluirCadastro } from '@/components/ui/ExcluirCadastro';
+import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
 
 type ViewMode = 'empresas' | 'rotas';
 
@@ -166,7 +167,7 @@ export default function OrganizacaoPage() {
   const [novoSocioPercentual, setNovoSocioPercentual] = useState('');
 
   // Hierarquias e cidades (para seletores em cascata)
-  const [hierarquias, setHierarquias] = useState<{ id: string; pais: string; estado: string }[]>([]);
+  const [hierarquias, setHierarquias] = useState<{ id: string; pais: string; estado: string; timezone?: string }[]>([]);
   const [hierarquiaIdEmpresa, setHierarquiaIdEmpresa] = useState('');
   const [cidadesEmpresa, setCidadesEmpresa] = useState<Cidade[]>([]);
   const [cidadeIdEmpresa, setCidadeIdEmpresa] = useState('');
@@ -1163,9 +1164,20 @@ export default function OrganizacaoPage() {
     setModalEmpresa(true);
   };
 
+  // CPF/CNPJ no Brasil (06/12/2026): empresa e sócio, pelo fuso do estado
+  // escolhido no formulário. Só o que muda. O gatilho tr_zz_documento_br
+  // confere de novo. Ver utils/documento.ts.
+  const empresaFormNoBrasil = fusoNoBrasil(hierarquias.find((h) => h.id === hierarquiaIdEmpresa)?.timezone);
+  const erroCnpjEmpresa = erroDocumentoBr(cnpjEmpresa, empresaFormNoBrasil, empresaEditando?.cnpj || '');
+  const erroDocSocio = erroDocumentoBr(novoSocioDocumento, empresaFormNoBrasil);
+
   const handleAdicionarSocio = () => {
     if (!novoSocioNome.trim() || !novoSocioDocumento.trim() || !novoSocioPercentual) {
       alert('Preencha nome, documento e percentual do sócio');
+      return;
+    }
+    if (erroDocSocio) {
+      alert(erroDocSocio);
       return;
     }
 
@@ -1215,6 +1227,11 @@ export default function OrganizacaoPage() {
 
     if (!cidadeIdEmpresa) {
       alert('Selecione uma cidade');
+      return;
+    }
+
+    if (erroCnpjEmpresa) {
+      alert(erroCnpjEmpresa);
       return;
     }
 
@@ -2318,9 +2335,11 @@ export default function OrganizacaoPage() {
                     type="text"
                     value={cnpjEmpresa}
                     onChange={(e) => setCnpjEmpresa(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className={`w-full px-4 py-3 rounded-xl border focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                      erroCnpjEmpresa ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}
                     placeholder=""
                   />
+                  {erroCnpjEmpresa && <p className="mt-1 text-xs text-red-600">{erroCnpjEmpresa}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -2419,8 +2438,9 @@ export default function OrganizacaoPage() {
                       type="text"
                       value={novoSocioDocumento}
                       onChange={(e) => setNovoSocioDocumento(e.target.value)}
-                      className="px-3 py-2 rounded-lg border border-gray-200 text-sm"
+                      className={`px-3 py-2 rounded-lg border text-sm ${erroDocSocio ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}
                       placeholder="Documento"
+                      title={erroDocSocio || undefined}
                     />
                   </div>
                   <div className="flex items-center gap-2">

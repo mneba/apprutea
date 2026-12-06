@@ -38,6 +38,7 @@ import { AnexosVendedor } from './AnexosVendedor';
 import { vendedoresService } from '@/services/vendedores';
 import { ModalCodigoAcesso } from './ModalCodigoAcesso';
 import { useUser } from '@/contexts/UserContext';
+import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
 import {
   EditorModeloRecibo,
   MODELO_RECIBO_PADRAO,
@@ -171,7 +172,7 @@ const RECIBOS_PADRAO: Partial<ConfiguracaoRecibo> = {
 };
 
 export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
-  const { profile } = useUser();
+  const { profile, localizacao } = useUser();
   // Mesma régua de fn_pode_ver_codigo_vendedor (o banco confere de novo).
   const podeVerCodigo = profile?.tipo_usuario === 'SUPER_ADMIN' || profile?.tipo_usuario === 'ADMIN';
   const [activeTab, setActiveTab] = useState<TabType>('dados');
@@ -192,7 +193,7 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
   const [ddi, setDdi] = useState('');
   const [telefoneNumero, setTelefoneNumero] = useState('');
   // Erros de e-mail e telefone, mostrados embaixo de cada campo.
-  const [errosContato, setErrosContato] = useState<{ email?: string; telefone?: string }>({});
+  const [errosContato, setErrosContato] = useState<{ email?: string; telefone?: string; documento?: string }>({});
   const [endereco, setEndereco] = useState('');
   const [fotoUrl, setFotoUrl] = useState('');
   const [dataVencimento, setDataVencimento] = useState('');
@@ -520,7 +521,11 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
     // Salvar por eles impediria mexer em qualquer outra coisa do cadastro.
     const telefoneCompleto = telefoneNumero ? `${ddi}${telefoneNumero.replace(/\D/g, '')}` : '';
     const emailLimpo = email.trim();
-    const erros: { email?: string; telefone?: string } = {};
+    const erros: { email?: string; telefone?: string; documento?: string } = {};
+    // CPF/CNPJ no Brasil (06/12/2026), pela mesma regra: só o que mudou. O
+    // gatilho tr_zz_documento_br confere de novo. Ver utils/documento.ts.
+    const eDoc = erroDocumentoBr(documento, fusoNoBrasil((localizacao?.empresa as any)?.timezone), vendedor?.documento || '');
+    if (eDoc) erros.documento = eDoc;
     if (emailLimpo && emailLimpo !== (vendedor?.email || '').trim() && !EMAIL_VALIDO.test(emailLimpo)) {
       erros.email = 'E-mail inválido. Ex.: nome@empresa.com';
     }
@@ -529,7 +534,7 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
       if (e) erros.telefone = e;
     }
     setErrosContato(erros);
-    if (erros.email || erros.telefone) {
+    if (erros.email || erros.telefone || erros.documento) {
       setActiveTab('dados');
       return;
     }
@@ -893,9 +898,10 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
                         type="text"
                         value={documento}
                         onChange={(e) => setDocumento(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        className={`w-full px-4 py-3 rounded-xl border focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errosContato.documento ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}
                         placeholder="CPF, RUT, CI, etc."
                       />
+                      {errosContato.documento && <p className="mt-1 text-xs text-red-600">{errosContato.documento}</p>}
                     </div>
 
                     <div>

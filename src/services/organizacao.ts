@@ -364,10 +364,12 @@ export const organizacaoService = {
   // HIERARQUIAS
   // ============================================
 
-  async listarHierarquias(): Promise<{ id: string; pais: string; estado: string }[]> {
+  async listarHierarquias(): Promise<{ id: string; pais: string; estado: string; timezone?: string }[]> {
+    // timezone (06/12/2026): o CPF/CNPJ da empresa e do sócio só é conferido
+    // no Brasil, e o Brasil sai do fuso (utils/documento.ts).
     const { data, error } = await supabase
       .from('hierarquias')
-      .select('id, pais, estado')
+      .select('id, pais, estado, timezone')
       .order('pais')
       .order('estado');
 

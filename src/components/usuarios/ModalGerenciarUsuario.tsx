@@ -30,6 +30,7 @@ import { useUser } from '@/contexts/UserContext';
 import { usuariosService } from '@/services/usuarios';
 import { organizacaoService } from '@/services/organizacao';
 import type { UserProfile, Hierarquia, Cidade, Empresa, Rota, ModuloSistema, UserPermissao } from '@/types/database';
+import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
 
 interface Props {
   usuario: UserProfile;
@@ -654,11 +655,24 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
   };
 
   // === SALVAR ===
+  const usuarioNoBrasil = selecoes.some((sel) =>
+    fusoNoBrasil((todasEmpresas.find((e) => e.id === sel.empresa_id) as any)?.timezone));
+  const erroDocumento = erroDocumentoBr(documento, usuarioNoBrasil, (usuario as any)?.documento || '');
+
   const handleSalvar = async () => {
     setSaving(true);
     setAviso(null);
     try {
       const empresasIds = [...new Set(selecoes.map((s) => s.empresa_id))];
+
+      // CPF/CNPJ no Brasil (06/12/2026): vale se ALGUMA empresa do usuário é
+      // do Brasil (pelo fuso), e só quando o documento muda. O gatilho
+      // tr_zz_documento_br confere de novo. Ver utils/documento.ts.
+      if (erroDocumento) {
+        setSaving(false);
+        setAviso(erroDocumento);
+        return;
+      }
       const cidadesIds = [...new Set(selecoes.map((s) => s.cidade_id).filter(Boolean))];
 
       // Auto-associar única rota se empresa tem só 1 rota e nenhuma foi selecionada
@@ -970,8 +984,10 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
                       type="text"
                       value={documento}
                       onChange={(e) => setDocumento(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className={`w-full px-4 py-2.5 rounded-lg border focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                        erroDocumento ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}
                     />
+                    {erroDocumento && <p className="mt-1 text-xs text-red-600">{erroDocumento}</p>}
                   </div>
 
                   <div>

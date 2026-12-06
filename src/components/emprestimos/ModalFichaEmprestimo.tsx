@@ -30,7 +30,7 @@ import { buscarFicha, type Ficha, type EventoFicha } from '@/services/fichaEmpre
 import { AnexosCliente } from '@/components/clientes/AnexosCliente';
 import { useTrabalhaCredito, useParcelasPorVisita } from '@/hooks/useTrabalhaCredito';
 import { ListaVisitas } from '@/components/emprestimos/ListaVisitas';
-import { parcelasPagasEquivalentes, fracaoBr } from '@/utils/creditoEmTela';
+import { parcelasPagasEquivalentes, fracaoBr, parcelaDeValorUnico } from '@/utils/creditoEmTela';
 
 // ─── Formatação ──────────────────────────────────────────────────────────
 //
@@ -252,7 +252,15 @@ export function ModalFichaEmprestimo({
 
   // Sem crédito à vista, a contagem é em EQUIVALENTE: pagou 150 em parcelas
   // de 100 → "1,5 de 24". Ver utils/creditoEmTela.
-  const pagasEquiv = parcelasPagasEquivalentes(totalEmp, saldoFaltaEmp, valorParcelaEmp, parcelasTotal);
+  // O valor de CADA parcela, na ordem (06/12/2026): depois de uma alteração
+  // com parcela paga elas diferem (10 × 24 + 4 × 70), e dividir por um valor
+  // só dava "6,4 de 14" onde são 10. Cópia da ficha do app.
+  const valoresParcelas: number[] = (ficha?.parcelas || [])
+    .filter((p: any) => p?.status !== 'CANCELADO')
+    .sort((a: any, b: any) => Number(a.numero_parcela) - Number(b.numero_parcela))
+    .map((p: any) => Number(p.valor_parcela) || 0);
+  const pagasEquiv = parcelasPagasEquivalentes(totalEmp, saldoFaltaEmp, valorParcelaEmp, parcelasTotal, valoresParcelas);
+  const valorUnico = parcelaDeValorUnico(parcelasTotal, valorParcelaEmp, totalEmp);
 
   /** "Pago (23 de 24 parcelas)" — e sem o "de 24" quando não falta nenhuma. */
   const rotPagas = (rot: string) => {
@@ -355,7 +363,7 @@ export function ModalFichaEmprestimo({
                   cor={saldoFaltaEmp > 0 ? 'text-amber-300' : 'text-emerald-300'}
                   forte
                 />
-                <Linha rot="Parcela" val={moeda(valorParcelaEmp)} />
+                <Linha rot={valorUnico ? 'Parcela' : 'Parcelas pendentes de'} val={moeda(valorParcelaEmp)} />
               </div>
 
               {/* ── Conferência ──

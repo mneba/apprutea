@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { clientesService } from '@/services/clientes';
 import { useUser } from '@/contexts/UserContext';
+import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
 import { createClient } from '@/lib/supabase/client';
 import type { 
   Cliente,
@@ -127,6 +128,10 @@ export function ModalNovaVenda({
     const ddiSugerido = DDIS.find(d => d.pais === localizacao?.hierarquia?.pais)?.codigo || '';
   
     const isNovoCliente = !cliente;
+    // CPF/CNPJ no Brasil (06/12/2026), pelo fuso da empresa selecionada. O
+    // banco confere de novo (fn_nova_venda_completa). Ver utils/documento.ts.
+    const empresaNoBrasil = fusoNoBrasil((localizacao?.empresa as any)?.timezone);
+    const [documentoTocado, setDocumentoTocado] = useState(false);
 
   // CLIENTE SUSPENSO não abre o formulário (Julio, 14/10/2026): antes a tela
   // deixava preencher tudo e só o Confirmar devolvia "Cliente suspenso
@@ -191,6 +196,7 @@ Motivo: ${h.motivo}` : '')
   // === Dados do Cliente ===
   const [nome, setNome] = useState('');
   const [documento, setDocumento] = useState('');
+  const erroDocumento = isNovoCliente ? erroDocumentoBr(documento, empresaNoBrasil) : null;
   // Abre VAZIO: sem país se não tiver país. Com o seletor fixo em +55,
   // toda a base nasceu brasileira — inclusive as rotas colombianas, que
   // ficaram com 100% dos telefones com DDI errado.
@@ -385,6 +391,7 @@ Motivo: ${h.motivo}` : '')
   // Validações
   const validarCliente = () => {
     if (!nome.trim()) return 'Nome é obrigatório';
+    if (erroDocumento) { setDocumentoTocado(true); return erroDocumento; }
     if (!telefoneCelular.trim()) return 'Celular é obrigatório';
     if (emailInvalido(email)) return 'E-mail inválido. Use o formato nome@dominio.com, ou deixe em branco.';
     return null;
@@ -957,9 +964,14 @@ Motivo: ${h.motivo}` : '')
                   type="text"
                   value={documento}
                   onChange={(e) => setDocumento(e.target.value)}
+                  onBlur={() => setDocumentoTocado(true)}
                   placeholder="000.000.000-00"
-                  className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className={`w-full px-4 py-2.5 rounded-lg border focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                    documentoTocado && erroDocumento ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}
                 />
+                {documentoTocado && erroDocumento && (
+                  <p className="mt-1 text-xs text-red-600">{erroDocumento}</p>
+                )}
               </div>
 
               {/* Telefones */}
