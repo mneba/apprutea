@@ -75,6 +75,12 @@ const TIPO_CONFIG: Record<string, { titulo: string; subtitulo: string; icone: st
     icone: '0%',
     cor: 'amber'
   },
+  'ADICIONAL_EXCEDE_ANTERIOR': {
+    titulo: 'Adicional Excede Último Empréstimo',
+    subtitulo: 'Valor acima do anterior',
+    icone: '📈',
+    cor: 'amber'
+  },
   'RENOVACAO_TAXA_ZERO': {
     titulo: 'Empréstimo a 0% de juros',
     subtitulo: 'Renovação ou adicional, sem juros',
@@ -248,7 +254,9 @@ function ModalDetalhesSolicitacao({
   // VENDA_TAXA_ZERO / RENOVACAO_TAXA_ZERO (27/11/2026) usam as MESMAS tabelas de
   // pendência e as mesmas RPCs de detalhe e de resolver; só o rótulo muda.
   const isVendaExcedeLimite = ['VENDA_EXCEDE_LIMITE', 'VENDA_TAXA_ZERO'].includes(solicitacao.tipo_solicitacao);
-  const isRenovacaoExcedeAnterior = ['RENOVACAO_EXCEDE_ANTERIOR', 'RENOVACAO_TAXA_ZERO'].includes(solicitacao.tipo_solicitacao);
+  // ADICIONAL_EXCEDE_ANTERIOR (06/12/2026): mesma pendência e mesmas RPCs.
+  const isRenovacaoExcedeAnterior = ['RENOVACAO_EXCEDE_ANTERIOR', 'RENOVACAO_TAXA_ZERO', 'ADICIONAL_EXCEDE_ANTERIOR'].includes(solicitacao.tipo_solicitacao);
+  const isAdicionalExcede = solicitacao.tipo_solicitacao === 'ADICIONAL_EXCEDE_ANTERIOR';
   const isMovimentacaoExcedeLimite =
     solicitacao.tipo_solicitacao === 'DESPESA_EXCEDE_LIMITE' ||
     solicitacao.tipo_solicitacao === 'RECEITA_EXCEDE_LIMITE';
@@ -575,13 +583,13 @@ function ModalDetalhesSolicitacao({
       if (error) throw error;
       const res = Array.isArray(data) ? data[0] : data;
       if (res && res.sucesso === false) {
-        alert(res.mensagem || 'Erro ao aprovar renovação');
+        alert(res.mensagem || 'Erro ao aprovar o pedido');
         return;
       }
       onVendaResolvida?.();
     } catch (err: any) {
       console.error('Erro ao aprovar renovação:', err);
-      alert(err.message || 'Erro ao aprovar renovação');
+      alert(err.message || 'Erro ao aprovar o pedido');
     } finally {
       setSalvandoVenda(false);
     }
@@ -606,13 +614,13 @@ function ModalDetalhesSolicitacao({
       if (error) throw error;
       const res = Array.isArray(data) ? data[0] : data;
       if (res && res.sucesso === false) {
-        alert(res.mensagem || 'Erro ao rejeitar renovação');
+        alert(res.mensagem || 'Erro ao rejeitar o pedido');
         return;
       }
       onVendaResolvida?.();
     } catch (err: any) {
       console.error('Erro ao rejeitar renovação:', err);
-      alert(err.message || 'Erro ao rejeitar renovação');
+      alert(err.message || 'Erro ao rejeitar o pedido');
     } finally {
       setSalvandoVenda(false);
     }
@@ -1363,7 +1371,7 @@ function ModalDetalhesSolicitacao({
                     </div>
                     <div className="border-t border-gray-200" />
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-500">Último empréstimo (quitado)</span>
+                      <span className="text-sm text-gray-500">{isAdicionalExcede ? 'Último empréstimo' : 'Último empréstimo (quitado)'}</span>
                       <p className="font-medium text-gray-900">{formatarMoeda(renovacaoPendente.valor_limite)}</p>
                     </div>
                     <div className="border-t border-gray-200" />
@@ -1376,7 +1384,7 @@ function ModalDetalhesSolicitacao({
                   {/* Bloco EMPRÉSTIMO (editável) */}
                   <div className="border border-gray-200 rounded-xl overflow-hidden">
                     <div className="bg-emerald-50 px-4 py-2 border-b border-gray-200">
-                      <h3 className="text-sm font-semibold text-emerald-900">Dados da Renovação</h3>
+                      <h3 className="text-sm font-semibold text-emerald-900">{isAdicionalExcede ? 'Dados do Empréstimo Adicional' : 'Dados da Renovação'}</h3>
                     </div>
                     <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
@@ -1636,7 +1644,7 @@ function ModalDetalhesSolicitacao({
                   className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-5 py-3 sm:py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 text-sm font-medium"
                 >
                   {(loading || salvandoVenda) ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                  {isAutorizacaoCliente ? 'Aprovar e Ativar Autorização' : isVendaExcedeLimite ? 'Aprovar Venda' : isRenovacaoExcedeAnterior ? 'Aprovar Renovação' : isMovimentacaoExcedeLimite ? 'Aprovar' : 'Aprovar'}
+                  {isAutorizacaoCliente ? 'Aprovar e Ativar Autorização' : isVendaExcedeLimite ? 'Aprovar Venda' : isRenovacaoExcedeAnterior ? (isAdicionalExcede ? 'Aprovar Adicional' : 'Aprovar Renovação') : isMovimentacaoExcedeLimite ? 'Aprovar' : 'Aprovar'}
                 </button>
               </>
             ) : (
@@ -1757,7 +1765,7 @@ export default function LiberacoesPage() {
   // Categorias de tipos
   const CATEGORIAS: Record<string, string[]> = {
     'LIQUIDACAO': ['ABERTURA_RETROATIVA', 'ABERTURA_DIAS_FALTANTES', 'REABRIR_LIQUIDACAO'],
-    'ENTRADAS': ['VENDA_EXCEDE_LIMITE', 'RENOVACAO_EXCEDE_LIMITE', 'RECEITA_EXCEDE_LIMITE', 'VENDA_TAXA_ZERO', 'RENOVACAO_TAXA_ZERO'],
+    'ENTRADAS': ['VENDA_EXCEDE_LIMITE', 'RENOVACAO_EXCEDE_LIMITE', 'RECEITA_EXCEDE_LIMITE', 'VENDA_TAXA_ZERO', 'RENOVACAO_TAXA_ZERO', 'ADICIONAL_EXCEDE_ANTERIOR'],
     'SAIDAS': ['DESPESA_EXCEDE_LIMITE', 'ESTORNO_PAGAMENTO', 'CANCELAR_EMPRESTIMO', 'QUITAR_COM_DESCONTO'],
     'CLIENTES': ['RENEGOCIACAO', 'EMPRESTIMO_ADICIONAL', 'CLIENTE_OUTRA_ROTA'],
   };

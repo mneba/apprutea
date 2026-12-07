@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AjudaRelatorio, { type SecaoAjuda } from '@/components/relatorios/AjudaRelatorio';
-import ArvoreEscopo from '@/components/relatorios/ArvoreEscopo';
+import SeletorEscopoRelatorio from '@/components/relatorios/SeletorEscopoRelatorio';
 import ModalNotasRelatorio from '@/components/relatorios/ModalNotasRelatorio';
 import { Paginacao } from '@/components/relatorios/ListaRelatorio';
 import { Link } from '@/i18n/routing';
@@ -291,11 +291,9 @@ export default function RelatorioClientesPage() {
   const [preset, setPreset] = useEstadoTela(`${chaveEstado}|preset`, 'ativos');
   const [pagina, setPagina] = useEstadoTela(`${chaveEstado}|pagina`, 0);
   const [busca, setBusca] = useEstadoTela(`${chaveEstado}|busca`, '');
-  const [escopoAberto, setEscopoAberto] = useState(false);
   const [ajudaAberta, setAjudaAberta] = useState(false);
   /** O cliente cujas notas estão abertas. */
   const [notasDe, setNotasDe] = useState<LinhaCliente | null>(null);
-  const caixaEscopo = useRef<HTMLDivElement>(null);
 
   /**
    * Os clientes marcados. Serve à impressão: o admin marca quem interessa e
@@ -332,33 +330,8 @@ export default function RelatorioClientesPage() {
   // escolha que o sistema conhece. Sugestão, não trava — ver o hook.
   useEscopoInicial(estrutura, selecionadas, setSelecionadas);
 
-  useEffect(() => {
-    if (!escopoAberto) return;
-    const fora = (ev: MouseEvent) => {
-      if (caixaEscopo.current && !caixaEscopo.current.contains(ev.target as Node)) {
-        setEscopoAberto(false);
-      }
-    };
-    const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setEscopoAberto(false); };
-    document.addEventListener('mousedown', fora);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', fora);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [escopoAberto]);
-
   const todasAsRotas = useMemo(() => achatar(estrutura), [estrutura]);
 
-  const rotuloEscopo = useMemo(() => {
-    if (selecionadas.size === 0) return 'Selecione o escopo';
-    if (selecionadas.size === todasAsRotas.length) return 'Tudo';
-    if (selecionadas.size === 1) {
-      const r = todasAsRotas.find((x) => selecionadas.has(x.rota_id));
-      return r?.nome ?? '1 rota';
-    }
-    return `${selecionadas.size} rotas`;
-  }, [selecionadas, todasAsRotas]);
 
   const rotasDoEscopo = useMemo(() => {
     if (!escopoGerado) return [];
@@ -543,34 +516,8 @@ export default function RelatorioClientesPage() {
                 onFechar={() => setAjudaAberta(false)}
               />
             </div>
-            <div className="relative mt-0.5" ref={caixaEscopo}>
-              <button
-                onClick={() => setEscopoAberto((v) => !v)}
-                aria-expanded={escopoAberto}
-                className="flex items-center gap-1.5 text-[13.5px] font-medium text-blue-600 hover:text-blue-700 max-w-[320px]"
-              >
-                <Globe className="w-4 h-4 flex-shrink-0" />
-                <span className="text-gray-500">Exibindo:</span>
-                <span className="truncate">{rotuloEscopo}</span>
-                {selecionadas.size > 0 && (
-                  <span className="text-[11px] font-bold px-1.5 rounded-full bg-blue-50 tabular-nums">
-                    {selecionadas.size}
-                  </span>
-                )}
-                <ChevronDown className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-              </button>
-              {escopoAberto && (
-                <div className="absolute z-30 mt-1 w-[380px] max-w-[90vw] bg-white rounded-lg border border-gray-200 shadow-xl p-3">
-                  {!estrutura ? (
-                    <div className="flex items-center gap-2 text-sm text-gray-400">
-                      <Loader2 className="w-4 h-4 animate-spin" /> Carregando estrutura…
-                    </div>
-                  ) : (
-                    <ArvoreEscopo estrutura={estrutura} selecionadas={selecionadas} onChange={setSelecionadas} />
-                  )}
-                </div>
-              )}
-            </div>
+            {/* O escopo vai para o topo da tela (06/12/2026): SeletorEscopoRelatorio. */}
+            <SeletorEscopoRelatorio estrutura={estrutura} selecionadas={selecionadas} onChange={setSelecionadas} />
           </div>
         </div>
 

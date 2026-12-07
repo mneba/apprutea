@@ -76,6 +76,7 @@ export interface RestricaoVendedor {
   
   // Validações de Renovações
   validar_valor_max_renovacoes: boolean;
+  validar_valor_max_adicional?: boolean;   // 06/12/2026
   valor_max_renovacoes: number;
   renovacao_dia_seguinte_se_exceder: boolean;
   

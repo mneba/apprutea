@@ -52,7 +52,7 @@ import {
 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AjudaRelatorio, { type SecaoAjuda } from '@/components/relatorios/AjudaRelatorio';
-import ArvoreEscopo from '@/components/relatorios/ArvoreEscopo';
+import SeletorEscopoRelatorio from '@/components/relatorios/SeletorEscopoRelatorio';
 import PainelCobranca from '@/components/relatorios/PainelCobranca';
 import PainelLucro from '@/components/relatorios/PainelLucro';
 import PainelMovimentacoes from '@/components/relatorios/PainelMovimentacoes';
@@ -270,9 +270,7 @@ export default function LiquidacaoPeriodoPage() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aba, setAba] = useEstadoTela<Aba>(`${chaveEstado}|aba`, 'dia');
-  const [escopoAberto, setEscopoAberto] = useState(false);
   const [ajudaAberta, setAjudaAberta] = useState(false);
-  const caixaEscopo = useRef<HTMLDivElement>(null);
 
   // O recorte usado na última geração, não o marcado agora. Sem isso, mexer na
   // árvore trocaria o conteúdo da lista sem o relatório ter sido refeito.
@@ -303,43 +301,8 @@ export default function LiquidacaoPeriodoPage() {
   // escolha que o sistema conhece. Sugestão, não trava — ver o hook.
   useEscopoInicial(estrutura, selecionadas, setSelecionadas);
 
-  // O popover fecha ao clicar fora ou com Esc. Sem isso ele fica preso aberto
-  // sobre a tela, e a árvore de 52 rotas é alta.
-  useEffect(() => {
-    if (!escopoAberto) return;
-    const fora = (ev: MouseEvent) => {
-      if (caixaEscopo.current && !caixaEscopo.current.contains(ev.target as Node)) {
-        setEscopoAberto(false);
-      }
-    };
-    const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setEscopoAberto(false); };
-    document.addEventListener('mousedown', fora);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', fora);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [escopoAberto]);
-
   const todasAsRotas = useMemo(() => achatar(estrutura), [estrutura]);
 
-  // O rótulo do botão de escopo. Nome quando dá para nomear, contagem quando
-  // são muitas — "23 rotas" diz mais que uma lista cortada no meio.
-  const rotuloEscopo = useMemo(() => {
-    if (selecionadas.size === 0) return 'Selecione o escopo';
-    if (selecionadas.size === todasAsRotas.length) return 'Tudo';
-    if (selecionadas.size === 1) {
-      const r = todasAsRotas.find((x) => selecionadas.has(x.rota_id));
-      return r?.nome ?? '1 rota';
-    }
-    const paisCheio = (estrutura?.paises ?? []).find((p) => {
-      const ids = p.estados.flatMap((e) =>
-        e.cidades.flatMap((c) => c.empresas.flatMap((em) => em.rotas.map((r) => r.rota_id)))
-      );
-      return ids.length === selecionadas.size && ids.every((i) => selecionadas.has(i));
-    });
-    return paisCheio ? paisCheio.pais : `${selecionadas.size} rotas`;
-  }, [selecionadas, todasAsRotas, estrutura]);
 
   /** As rotas do recorte gerado, com nome e o cobrado de cada uma. */
   const rotasDoEscopo = useMemo(() => {
@@ -563,41 +526,8 @@ export default function LiquidacaoPeriodoPage() {
                 onFechar={() => setAjudaAberta(false)}
               />
             </div>
-            {/* "Exibindo:", como na tela do Financeiro. O popover da árvore
-                escolhe o escopo; as pastilhas abaixo ligam e desligam. */}
-            <div className="relative mt-0.5" ref={caixaEscopo}>
-              <button
-                onClick={() => setEscopoAberto((v) => !v)}
-                aria-expanded={escopoAberto}
-                className="flex items-center gap-1.5 text-[13.5px] font-medium text-blue-600 hover:text-blue-700 max-w-[320px]"
-              >
-                <Globe className="w-4 h-4 flex-shrink-0" />
-                <span className="text-gray-500">Exibindo:</span>
-                <span className="truncate">{rotuloEscopo}</span>
-                {selecionadas.size > 0 && (
-                  <span className="text-[11px] font-bold px-1.5 rounded-full bg-blue-50 tabular-nums">
-                    {selecionadas.size}
-                  </span>
-                )}
-                <ChevronDown className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-              </button>
-
-              {escopoAberto && (
-                <div className="absolute z-30 mt-1 w-[380px] max-w-[90vw] bg-white rounded-lg border border-gray-200 shadow-xl p-3">
-                  {!estrutura ? (
-                    <div className="flex items-center gap-2 text-sm text-gray-400">
-                      <Loader2 className="w-4 h-4 animate-spin" /> Carregando estrutura…
-                    </div>
-                  ) : (
-                    <ArvoreEscopo
-                      estrutura={estrutura}
-                      selecionadas={selecionadas}
-                      onChange={setSelecionadas}
-                    />
-                  )}
-                </div>
-              )}
-            </div>
+            {/* O escopo vai para o topo da tela (06/12/2026): SeletorEscopoRelatorio. */}
+            <SeletorEscopoRelatorio estrutura={estrutura} selecionadas={selecionadas} onChange={setSelecionadas} />
           </div>
         </div>
 
@@ -1020,7 +950,7 @@ export default function LiquidacaoPeriodoPage() {
                       {/* Médias por dia trabalhado (pedido do Julio, 01/11/2026).
                           Cobrança vem da RPC; venda e lucro são total ÷ dias. */}
                       <span className="text-gray-500 tabular-nums">
-                        por dia trabalhado: cobrança <b className="text-gray-700">{fmt(c?.media_diaria)}</b>
+                        Média por dia trabalhado: cobrança <b className="text-gray-700">{fmt(c?.media_diaria)}</b>
                         {' · '}venda <b className="text-gray-700">{fmt(mediaVenda)}</b>
                         {' · '}lucro <b className="text-emerald-700">{fmt(mediaLucro)}</b>
                       </span>

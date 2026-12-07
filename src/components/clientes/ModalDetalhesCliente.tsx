@@ -1098,43 +1098,39 @@ function FormularioEdicao({
         />
       </div>
 
-      {/* Toggle Permite Renegociação
-          ⚠ O ATRASO VOLTOU A SER EXIGIDO em 12/11/2026, no mesmo dia em que
-          tinha saído. Ele caiu para a renegociação servir de conserto de
-          empréstimo lançado errado; o Mauricio desfez quando viu que o
-          conserto NÃO CABE NO APP — se o empréstimo é de dias atrás, o
-          vendedor não o alcança, porque só opera as liquidações que pode
-          abrir. Conserto é operação de admin, e vai virar um processo próprio
-          aqui no web, de recriação do empréstimo.
-
-          O guarda gêmeo vive no passo 5 de `fn_renegociar_emprestimo`, e os
-          dois têm de andar juntos: liberar só a tela deixaria o admin
-          autorizando e o vendedor recebendo "Nenhuma parcela estava vencida
-          em ...", que é duas réguas no mesmo fluxo. */}
+      {/* Toggle Permite Renegociação.
+          Até 06/12/2026 exigia parcela em atraso (regra de 13/11). Pedido do
+          Julio de 03/12: o cliente às vezes pede para renegociar ANTES de
+          vencer. Decisão do Mauricio (06/12): o admin autoriza também em dia;
+          o atraso vira só a cor do aviso. O gêmeo é o passo 5 de
+          `fn_renegociar_emprestimo`, que deixou de exigir atraso no mesmo dia
+          (sql/2026-12-06_renegociacao_em_dia_com_autorizacao.sql). */}
       <div className={`flex items-center justify-between p-4 rounded-xl border ${
-        temEmprestimoAtivo && temParcelaEmAtraso
-          ? 'bg-amber-50 border-amber-200'
-          : 'bg-gray-50 border-gray-200'
+        !temEmprestimoAtivo
+          ? 'bg-gray-50 border-gray-200'
+          : temParcelaEmAtraso
+            ? 'bg-amber-50 border-amber-200'
+            : 'bg-blue-50 border-blue-100'
       }`}>
         <div className="flex items-center gap-3">
           <TrendingUp className={`w-5 h-5 ${
-            temEmprestimoAtivo && temParcelaEmAtraso ? 'text-amber-600' : 'text-gray-400'
+            !temEmprestimoAtivo ? 'text-gray-400' : temParcelaEmAtraso ? 'text-amber-600' : 'text-blue-600'
           }`} />
           <div>
             <p className="font-medium text-gray-900">Permite Renegociação</p>
             <p className="text-sm text-gray-500">
               {!temEmprestimoAtivo
                 ? 'Cliente não possui empréstimo ativo'
-                : !temParcelaEmAtraso
-                  ? 'Cliente em dia — a renegociação exige parcela em atraso'
-                  : 'Autoriza renegociação do empréstimo em atraso'}
+                : temParcelaEmAtraso
+                  ? 'Autoriza renegociação do empréstimo em atraso'
+                  : 'Cliente em dia — autorize se ele pediu para renegociar antes de vencer'}
             </p>
           </div>
         </div>
         <Toggle
           checked={form.permite_renegociacao}
           onChange={(value) => handleChange('permite_renegociacao', value)}
-          disabled={!temEmprestimoAtivo || !temParcelaEmAtraso}
+          disabled={!temEmprestimoAtivo}
         />
       </div>
 

@@ -197,6 +197,26 @@ Motivo: ${h.motivo}` : '')
   const [nome, setNome] = useState('');
   const [documento, setDocumento] = useState('');
   const erroDocumento = isNovoCliente ? erroDocumentoBr(documento, empresaNoBrasil) : null;
+  // Documento que já é de um cliente DA EMPRESA (Julio, 14/10 e 03/12/2026):
+  // o web avisa ao sair do campo, como o app, em vez de só o Confirmar
+  // recusar. fn_cliente_por_documento usa a normalização do índice único.
+  // Falha na leitura não avisa nada: o banco recusa no Confirmar.
+  const [docExistente, setDocExistente] = useState<{
+    nome: string; status: string; rotas: string | null; saldo: number;
+  } | null>(null);
+  const reqDocRef = useRef(0);
+  const conferirDocumentoExistente = async (valor: string) => {
+    const req = ++reqDocRef.current;
+    if (!isNovoCliente || !valor.trim() || !empresaId) { setDocExistente(null); return; }
+    const { data, error } = await createClient().rpc('fn_cliente_por_documento', {
+      p_empresa_id: empresaId, p_documento: valor,
+    });
+    if (req !== reqDocRef.current) return;
+    const r = !error ? (data as any[])?.[0] : null;
+    setDocExistente(r ? {
+      nome: r.out_nome, status: r.out_status, rotas: r.out_rotas, saldo: Number(r.out_saldo) || 0,
+    } : null);
+  };
   // Abre VAZIO: sem país se não tiver país. Com o seletor fixo em +55,
   // toda a base nasceu brasileira — inclusive as rotas colombianas, que
   // ficaram com 100% dos telefones com DDI errado.
@@ -392,6 +412,7 @@ Motivo: ${h.motivo}` : '')
   const validarCliente = () => {
     if (!nome.trim()) return 'Nome é obrigatório';
     if (erroDocumento) { setDocumentoTocado(true); return erroDocumento; }
+    if (docExistente) return `Este documento já é de ${docExistente.nome}, cliente da empresa.`;
     if (!telefoneCelular.trim()) return 'Celular é obrigatório';
     if (emailInvalido(email)) return 'E-mail inválido. Use o formato nome@dominio.com, ou deixe em branco.';
     return null;
@@ -963,14 +984,29 @@ Motivo: ${h.motivo}` : '')
                 <input
                   type="text"
                   value={documento}
-                  onChange={(e) => setDocumento(e.target.value)}
-                  onBlur={() => setDocumentoTocado(true)}
+                  onChange={(e) => { setDocumento(e.target.value); setDocExistente(null); }}
+                  onBlur={() => { setDocumentoTocado(true); conferirDocumentoExistente(documento); }}
                   placeholder="000.000.000-00"
                   className={`w-full px-4 py-2.5 rounded-lg border focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
                     documentoTocado && erroDocumento ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}
                 />
                 {documentoTocado && erroDocumento && (
                   <p className="mt-1 text-xs text-red-600">{erroDocumento}</p>
+                )}
+                {docExistente && (
+                  <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                    <p className="font-semibold">Documento já cadastrado nesta empresa</p>
+                    <p className="mt-0.5">
+                      {docExistente.nome}
+                      {docExistente.rotas ? ` · ${docExistente.rotas}` : ''}
+                      {' · '}
+                      <span className={docExistente.status === 'SUSPENSO' ? 'font-bold' : ''}>
+                        {docExistente.status === 'SUSPENSO' ? 'SUSPENSO' : docExistente.status === 'ATIVO' ? 'Ativo' : 'Inativo'}
+                      </span>
+                      {docExistente.saldo > 0 ? ` · deve ${moeda(docExistente.saldo)}` : ' · sem saldo devedor'}
+                    </p>
+                    <p className="mt-0.5 text-red-700">Para vender a ele, abra o cliente na lista e use Nova Venda.</p>
+                  </div>
                 )}
               </div>
 

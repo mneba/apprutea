@@ -143,6 +143,7 @@ const RESTRICOES_PADRAO: Omit<RestricaoVendedor, 'vendedor_id'> = {
   validar_valor_entradas: false,
   valor_max_entradas: 0,
   validar_valor_max_renovacoes: false,
+  validar_valor_max_adicional: false,
   valor_max_renovacoes: 0,
   renovacao_dia_seguinte_se_exceder: false,
   numero_max_parcelas_por_dia: 0,
@@ -1239,6 +1240,26 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
                         <p className="text-xs text-gray-500 mt-2 ml-6">
                           O limite de uma renovação é sempre o valor do último empréstimo do cliente — não há valor a definir.
                           Marcado, renovação acima desse valor precisa de autorização do admin. Desmarcado, o vendedor libera sozinho.
+                        </p>
+                      </div>
+
+                      {/* ADICIONAL (06/12/2026): o mesmo teto da renovação — o último
+                          empréstimo do cliente na rota. Nasceu com o valor do
+                          parâmetro da renovação de cada vendedor. */}
+                      <div className="p-4 rounded-xl border-2 border-gray-200 bg-white md:col-span-2">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={!!restricoes.validar_valor_max_adicional}
+                            onChange={() => updateRestricao('validar_valor_max_adicional', !restricoes.validar_valor_max_adicional)}
+                            className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          <Plus className="w-4 h-4 text-gray-500" />
+                          <span className="text-sm font-medium text-gray-700">Exigir Autorização para Adicional</span>
+                        </label>
+                        <p className="text-xs text-gray-500 mt-2 ml-6">
+                          O limite de um empréstimo adicional é o valor do último empréstimo do cliente na rota.
+                          Marcado, adicional acima desse valor precisa de autorização do admin. Desmarcado, o vendedor libera sozinho.
                         </p>
                       </div>
                     </div>

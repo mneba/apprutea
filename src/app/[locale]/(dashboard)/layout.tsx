@@ -141,6 +141,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   // `usePathname` do next/navigation traz o prefixo de locale — ver CLAUDE.md,
   // "Routing".
   const ehRelatorios = pathname.replace(/^\/(pt-BR|es)/, '').startsWith('/relatorios');
+  // A tela inicial dos Relatórios é só a lista: lá fica o aviso; nos relatórios, o seletor.
+  const ehRelatoriosComEscopo = /^\/relatorios\/.+/.test(pathname.replace(/^\/(pt-BR|es)/, ''));
   const router = useRouter();
   const { user, profile, localizacao, temPermissao, loading: carregandoContexto } = useUser();
   const temLocalizacao = !!localizacao.empresa_id;
@@ -437,7 +439,12 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                   reclamação de 09/10/2026. Então o lugar fica ocupado por um
                   aviso esmaecido, que diz para onde o controle foi em vez de
                   deixar o usuário procurando. */}
-              {ehRelatorios ? (
+              {ehRelatoriosComEscopo ? (
+                // O relatório põe aqui o PRÓPRIO seletor de escopo, por portal
+                // (SeletorEscopoRelatorio, 06/12/2026): pedido do Julio, que
+                // queria o seletor grande no topo, como na Liquidação Diária.
+                <div id="slot-escopo-relatorio" className="min-w-0 flex items-center" />
+              ) : ehRelatorios ? (
                 <div
                   className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-gray-200 bg-gray-50 text-gray-400 select-none cursor-default"
                   title="Em Relatórios o recorte vem do próprio relatório — cada um escolhe de uma rota ao país inteiro, no botão Exibindo."
