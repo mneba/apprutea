@@ -401,6 +401,35 @@ export function ResumoDiaCalendario({ liquidacao, data, loading }: ResumoDiaCale
     return () => { vivo = false; };
   }, [liquidacao?.id]);
 
+  // SUSPENSOS E REATIVADOS NA CARTEIRA (Julio, 03/12/2026). Desde 30/11 o
+  // suspenso sai da carteira ativa, e o resumo não dizia de onde vinha a
+  // queda. `fn_carteira_suspensoes_dia` soma o saldo de quem foi suspenso ou
+  // reativado enquanto este dia estava aberto. Falha esconde as linhas: o
+  // resto do resumo não depende delas.
+  const [suspensoesDia, setSuspensoesDia] = useState<{
+    suspensos: number; qtdSuspensos: number; reativados: number; qtdReativados: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const liqId = liquidacao?.id;
+    if (!liqId) { setSuspensoesDia(null); return; }
+    let vivo = true;
+    createClient()
+      .rpc('fn_carteira_suspensoes_dia', { p_liquidacao_id: liqId })
+      .then(({ data, error }) => {
+        if (!vivo) return;
+        if (error) { console.error('❌ suspensões do dia:', error.message); setSuspensoesDia(null); return; }
+        const r = (Array.isArray(data) ? data[0] : data) as any;
+        setSuspensoesDia(r ? {
+          suspensos: Number(r.out_suspensos || 0),
+          qtdSuspensos: Number(r.out_qtd_suspensos || 0),
+          reativados: Number(r.out_reativados || 0),
+          qtdReativados: Number(r.out_qtd_reativados || 0),
+        } : null);
+      }, () => { if (vivo) setSuspensoesDia(null); });
+    return () => { vivo = false; };
+  }, [liquidacao?.id]);
+
   const dataFormatada = data.toLocaleDateString('pt-BR', {
     weekday: 'long',
     day: 'numeric',
@@ -518,6 +547,12 @@ export function ResumoDiaCalendario({ liquidacao, data, loading }: ResumoDiaCale
         )}
         {recebido > 0 && (
           <Linha label="(−) Recaudo do dia" valor={`− ${formatarMoeda(recebido)}`} cor="text-red-600" />
+        )}
+        {suspensoesDia && suspensoesDia.suspensos > 0 && (
+          <Linha label={`(−) Clientes suspensos (${suspensoesDia.qtdSuspensos})`} valor={`− ${formatarMoeda(suspensoesDia.suspensos)}`} cor="text-red-600" />
+        )}
+        {suspensoesDia && suspensoesDia.reativados > 0 && (
+          <Linha label={`(+) Clientes reativados (${suspensoesDia.qtdReativados})`} valor={`+ ${formatarMoeda(suspensoesDia.reativados)}`} cor="text-green-600" />
         )}
         <LinhaTotal label="Saldo final" valor={formatarMoeda(carteiraFinal)} />
       </SecaoBalanco>
