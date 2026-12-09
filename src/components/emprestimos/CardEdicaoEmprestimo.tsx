@@ -220,8 +220,8 @@ export function CardEdicaoEmprestimo({
   // vem antes da última parcela que fica. A função nunca teve essa trava.
   const [dataLiquidacao, setDataLiquidacao] = useState<string | null>(null);
   const dataMinima = dataLiquidacao || hojeLocalISO();
-  // Dia seguinte à última parcela que FICA (com pagamento); sem nenhuma, o
-  // 1º vencimento atual. null enquanto a consulta não volta.
+  // Dia seguinte à última parcela que FICA (com pagamento); sem nenhuma, a
+  // data do empréstimo. null enquanto a consulta não volta.
   const [limiteSequencia, setLimiteSequencia] = useState<string | null>(null);
   const dataLimite = limiteSequencia || dataMinima;
 
@@ -286,7 +286,7 @@ export function CardEdicaoEmprestimo({
         const supabase = createClient();
         const { data: emp } = await supabase
           .from('emprestimos')
-          .select('rota_id, vendedor_id')
+          .select('rota_id, vendedor_id, data_emprestimo')
           .eq('id', emprestimo.id)
           .maybeSingle();
         if (!emp || cancelado) return;
@@ -350,9 +350,14 @@ export function CardEdicaoEmprestimo({
         );
         if (!cancelado && Array.isArray(todas)) {
           const vencFica = parc.map((p: any) => String(p.data_vencimento || '')).filter(Boolean).sort();
-          const vencTodas = (todas as any[]).map(p => String(p.data_vencimento || '')).filter(Boolean).sort();
+          // Sem parcela que fica, o limite é a DATA DO EMPRÉSTIMO, não o 1º
+          // vencimento atual (Julio, 07/12/2026): o vencimento atual é o que a
+          // última alteração gravou, então pôr 12/12 por engano travava a
+          // correção para 08/12. 85 empréstimos desde 09/2026 vencem a 1ª no
+          // próprio dia, por isso o limite inclui o dia do empréstimo.
+          const dataEmp = String((emp as any).data_emprestimo || '').slice(0, 10);
           setLimiteSequencia(
-            vencFica.length ? somarDias(vencFica[vencFica.length - 1], 1) : (vencTodas[0] || null)
+            vencFica.length ? somarDias(vencFica[vencFica.length - 1], 1) : (dataEmp || null)
           );
           setRedistrib({
             qtdFicam: parc.length,
