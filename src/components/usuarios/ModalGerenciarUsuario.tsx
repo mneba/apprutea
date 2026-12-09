@@ -523,8 +523,15 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
   const todosColunaMarcados = (empresaId: string, rotaId: string | null) =>
     TODOS_TIPOS.every((t) => liberacoes[makeLiberacaoKey(t.tipo, empresaId, rotaId)]);
 
+  // VENDA_WEB fica FORA da matriz (Mauricio, 09/12/2026): é sim ou não —
+  // `fn_pode_venda_web` só olha todos/guardar, então Buscar e Eliminar não
+  // significavam nada ali. Vira um liga/desliga próprio, acima da matriz, e
+  // fica fora do "marcar todos": liberar venda é decisão explícita.
+  const moduloVendaWeb = modulos.find((m) => m.codigo === 'VENDA_WEB');
+  const modulosMatriz = modulos.filter((m) => m.codigo !== 'VENDA_WEB');
+
   // Agrupar módulos por categoria
-  const modulosPorCategoria = modulos.reduce((acc, modulo) => {
+  const modulosPorCategoria = modulosMatriz.reduce((acc, modulo) => {
     const categoria = modulo.categoria || 'Outros';
     if (!acc[categoria]) acc[categoria] = [];
     acc[categoria].push(modulo);
@@ -1409,6 +1416,53 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
 
                   {/* Aviso para ADMIN sendo editado por não-SUPER_ADMIN — não acontece mais */}
 
+                  {moduloVendaWeb && (() => {
+                    const p = permissoes[moduloVendaWeb.id];
+                    const ligado = !!(p?.pode_todos || p?.pode_guardar);
+                    const editorPerm = permissoesEditor[moduloVendaWeb.id];
+                    const podeConceder = editorIsSuperAdmin || !!(editorPerm?.pode_todos || editorPerm?.pode_guardar);
+                    const editavel = podeConceder;
+                    const alternar = () => {
+                      if (!editavel) return;
+                      const v = !ligado;
+                      setPermissoes((prev) => ({
+                        ...prev,
+                        [moduloVendaWeb.id]: {
+                          ...(prev[moduloVendaWeb.id] || { modulo_id: moduloVendaWeb.id, user_id: usuario.user_id }),
+                          pode_todos: v, pode_guardar: v, pode_buscar: v, pode_eliminar: v,
+                        } as UserPermissao,
+                      }));
+                    };
+                    return (
+                      <div className="flex items-start justify-between gap-4 border border-gray-200 rounded-xl px-4 py-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-800">Venda pelo web</p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            Novo Cliente e Nova Venda na tela Clientes. Quem tem não fica sujeito aos limites do vendedor.
+                          </p>
+                          {!podeConceder && (
+                            <p className="text-xs text-gray-400 mt-1">Só quem tem esta permissão pode concedê-la.</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={ligado}
+                          aria-label="Venda pelo web"
+                          onClick={alternar}
+                          disabled={!editavel}
+                          className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
+                            ligado ? 'bg-blue-600' : 'bg-gray-300'
+                          } ${editavel ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
+                        >
+                          <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                            ligado ? 'translate-x-5' : ''
+                          }`} />
+                        </button>
+                      </div>
+                    );
+                  })()}
+
                   {/* O CABEÇALHO FICA FIXO AO ROLAR.
                       Pedido do Julio em 14/10/2026: com a lista longa, rolar
                       fazia sumir a linha que diz qual coluna é Guardar, Buscar
@@ -1420,9 +1474,13 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
                       vez de no corpo do modal, que é quem rola — e o resultado
                       é um `sticky` que não faz nada, sem erro nenhum.
 
-                      Ele estava ali só para recortar os cantos arredondados; o
-                      `rounded-xl` nas pontas do cabeçalho faz esse papel. */}
-                  <div className="border border-gray-200 rounded-xl">
+                      Quem recorta os cantos agora é `overflow-clip`, que NÃO
+                      cria contêiner de rolagem e por isso não anula o sticky.
+                      Os cantos arredondados nos `th` saíram: grudados no topo,
+                      eles deixavam as linhas aparecerem pelas pontas. A linha
+                      de baixo do cabeçalho é sombra no próprio `th`, porque a
+                      borda da tabela não acompanha o sticky (09/12/2026). */}
+                  <div className="border border-gray-200 rounded-xl overflow-clip">
                     <table className="w-full">
                       {/* `bg-gray-50` em cada `th`, e não só no `thead`: com
                           `sticky`, o fundo do `thead` não é pintado por cima do
@@ -1430,26 +1488,26 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
                           o cabeçalho. */}
                       <thead className="sticky top-0 z-10">
                         <tr>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase bg-gray-50 rounded-tl-xl">
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase bg-gray-50 shadow-[inset_0_-1px_0_#e5e7eb]">
                             Módulo
                           </th>
-                          <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20 bg-gray-50">
+                          <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20 bg-gray-50 shadow-[inset_0_-1px_0_#e5e7eb]">
                             <div className="flex flex-col items-center gap-1">
                               <span>Todos</span>
                               {(tipoUsuario !== 'ADMIN' || editorIsSuperAdmin) && (
                                 <Checkbox
-                                  checked={modulos.length > 0 && modulos.every(m => {
+                                  checked={modulosMatriz.length > 0 && modulosMatriz.every(m => {
                                     const p = permissoes[m.id];
                                     return p?.pode_todos && p?.pode_guardar && p?.pode_buscar && p?.pode_eliminar;
                                   })}
                                   onChange={() => {
-                                    const todosAtivos = modulos.every(m => {
+                                    const todosAtivos = modulosMatriz.every(m => {
                                       const p = permissoes[m.id];
                                       return p?.pode_todos && p?.pode_guardar && p?.pode_buscar && p?.pode_eliminar;
                                     });
                                     setPermissoes(prev => {
                                       const novo = { ...prev };
-                                      modulos.forEach(m => {
+                                      modulosMatriz.forEach(m => {
                                         const editorPerm = permissoesEditor[m.id];
                                         const podeMarcar = editorIsSuperAdmin || (
                                           editorPerm?.pode_todos &&
@@ -1474,9 +1532,9 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
                               )}
                             </div>
                           </th>
-                          <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20 bg-gray-50">Guardar</th>
-                          <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20 bg-gray-50">Buscar</th>
-                          <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20 bg-gray-50 rounded-tr-xl">Eliminar</th>
+                          <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20 bg-gray-50 shadow-[inset_0_-1px_0_#e5e7eb]">Guardar</th>
+                          <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20 bg-gray-50 shadow-[inset_0_-1px_0_#e5e7eb]">Buscar</th>
+                          <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase w-20 bg-gray-50 shadow-[inset_0_-1px_0_#e5e7eb]">Eliminar</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200">
