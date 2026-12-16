@@ -570,3 +570,32 @@ export interface FiltrosClientes {
   limite?: number;
   offset?: number;
 }
+
+// =====================================================================
+// RESUMO SEMANAL (16/12/2026) — fn_resumo_semanal
+// =====================================================================
+
+/** Uma rota numa semana. `semana` é a SEGUNDA; a tela rotula pelo sábado. */
+export interface LinhaResumoSemanal {
+  rota_id: string;
+  semana: string;
+  dias: number;
+  clientes_novos: number;
+  cobrado: number;
+  emprestado: number;
+  /** Juros contratado dos empréstimos da semana (contrato de hoje). */
+  juros: number;
+  gastos: number;
+  /** Posição da última liquidação da semana. Nula em semana só com gasto. */
+  caixa: number | null;
+  carteira: number | null;
+}
+
+export interface ResumoSemanal {
+  sucesso: boolean;
+  mensagem?: string;
+  de?: string;
+  ate?: string;
+  rotas: { rota_id: string; rota_nome: string }[];
+  linhas: LinhaResumoSemanal[];
+}

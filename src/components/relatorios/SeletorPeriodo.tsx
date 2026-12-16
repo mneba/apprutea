@@ -26,13 +26,15 @@ interface Props {
    * "a" entre eles — e na barra cada linha extra custa altura do dado.
    */
   compacto?: boolean;
+  /** Idioma dos textos; padrão português. */
+  idioma?: 'pt-BR' | 'es';
 }
 
 /** `Date` local → `YYYY-MM-DD`, sem passar por UTC. */
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-function atalhos() {
+function atalhos(es: boolean) {
   const hoje = new Date();
   const a = hoje.getFullYear();
   const m = hoje.getMonth();
@@ -42,23 +44,24 @@ function atalhos() {
 
   return [
     { rotulo: 'Esta semana', de: iso(inicioSemana), ate: iso(hoje) },
-    { rotulo: 'Este mês', de: iso(new Date(a, m, 1)), ate: iso(hoje) },
+    { rotulo: es ? 'Este mes' : 'Este mês', de: iso(new Date(a, m, 1)), ate: iso(hoje) },
     {
-      rotulo: 'Mês passado',
+      rotulo: es ? 'Mes pasado' : 'Mês passado',
       de: iso(new Date(a, m - 1, 1)),
       // Dia 0 do mês atual é o último dia do anterior.
       ate: iso(new Date(a, m, 0)),
     },
     {
-      rotulo: 'Últimos 30 dias',
+      rotulo: es ? 'Últimos 30 días' : 'Últimos 30 dias',
       de: iso(new Date(a, m, hoje.getDate() - 29)),
       ate: iso(hoje),
     },
   ];
 }
 
-export default function SeletorPeriodo({ de, ate, onChange, compacto }: Props) {
-  const opcoes = atalhos();
+export default function SeletorPeriodo({ de, ate, onChange, compacto, idioma = 'pt-BR' }: Props) {
+  const es = idioma === 'es';
+  const opcoes = atalhos(es);
   const invalido = !!de && !!ate && ate < de;
 
   if (compacto) {
@@ -70,7 +73,7 @@ export default function SeletorPeriodo({ de, ate, onChange, compacto }: Props) {
           value={de}
           max={ate || undefined}
           onChange={(e) => onChange(e.target.value, ate)}
-          aria-label="De"
+          aria-label={es ? 'Desde' : 'De'}
           className="border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
         <span className="text-sm text-gray-400">a</span>
@@ -80,7 +83,7 @@ export default function SeletorPeriodo({ de, ate, onChange, compacto }: Props) {
           value={ate}
           min={de || undefined}
           onChange={(e) => onChange(de, e.target.value)}
-          aria-label="Até"
+          aria-label={es ? 'Hasta' : 'Até'}
           className="border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
 
@@ -105,7 +108,7 @@ export default function SeletorPeriodo({ de, ate, onChange, compacto }: Props) {
         {invalido && (
           <span className="flex items-center gap-1 text-xs text-amber-700">
             <Calendar className="w-3.5 h-3.5" />
-            Data final anterior à inicial
+            {es ? 'Fecha final anterior a la inicial' : 'Data final anterior à inicial'}
           </span>
         )}
       </div>
@@ -116,7 +119,7 @@ export default function SeletorPeriodo({ de, ate, onChange, compacto }: Props) {
     <div>
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">De</label>
+          <label className="block text-xs font-medium text-gray-500 mb-1">{es ? 'Desde' : 'De'}</label>
           <input
             type="date"
             value={de}
@@ -126,7 +129,7 @@ export default function SeletorPeriodo({ de, ate, onChange, compacto }: Props) {
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Até</label>
+          <label className="block text-xs font-medium text-gray-500 mb-1">{es ? 'Hasta' : 'Até'}</label>
           <input
             type="date"
             value={ate}
@@ -160,7 +163,7 @@ export default function SeletorPeriodo({ de, ate, onChange, compacto }: Props) {
       {invalido && (
         <p className="flex items-center gap-1.5 text-xs text-amber-700 mt-2">
           <Calendar className="w-3.5 h-3.5" />
-          A data final é anterior à inicial.
+          {es ? 'La fecha final es anterior a la inicial.' : 'A data final é anterior à inicial.'}
         </p>
       )}
     </div>

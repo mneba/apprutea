@@ -31,6 +31,8 @@ interface Props {
   /** Rotas marcadas. O pai é dono do estado — aqui não há cópia local. */
   selecionadas: Set<string>;
   onChange: (rotas: Set<string>) => void;
+  /** Idioma dos textos; padrão português. Quem não passa segue como era. */
+  idioma?: 'pt-BR' | 'es';
 }
 
 /** Todas as rotas abaixo de um nó, em qualquer profundidade. */
@@ -81,6 +83,7 @@ function Linha({
   onAbrir,
   temFilhos,
   negrito,
+  es,
 }: {
   nivel: number;
   rotulo: string;
@@ -91,6 +94,7 @@ function Linha({
   onAbrir?: () => void;
   temFilhos?: boolean;
   negrito?: boolean;
+  es?: boolean;
 }) {
   const estado = estadoDe(ids, selecionadas);
   return (
@@ -103,7 +107,7 @@ function Linha({
           type="button"
           onClick={onAbrir}
           className="p-0.5 text-gray-400 hover:text-gray-700 shrink-0"
-          aria-label={aberto ? 'Recolher' : 'Expandir'}
+          aria-label={aberto ? (es ? 'Contraer' : 'Recolher') : 'Expandir'}
         >
           {aberto ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </button>
@@ -134,7 +138,8 @@ function Linha({
 const chave = (t: string) =>
   t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export default function ArvoreEscopo({ estrutura, selecionadas, onChange }: Props) {
+export default function ArvoreEscopo({ estrutura, selecionadas, onChange, idioma = 'pt-BR' }: Props) {
+  const es = idioma === 'es';
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [busca, setBusca] = useState('');
   const buscaRef = useRef<HTMLInputElement>(null);
@@ -223,13 +228,13 @@ export default function ArvoreEscopo({ estrutura, selecionadas, onChange }: Prop
   if (!estrutura.sucesso) {
     return (
       <p className="text-sm text-red-600">
-        {estrutura.mensagem || 'Não foi possível carregar a estrutura.'}
+        {estrutura.mensagem || (es ? 'No fue posible cargar la estructura.' : 'Não foi possível carregar a estrutura.')}
       </p>
     );
   }
 
   if (todasAsRotas.length === 0) {
-    return <p className="text-sm text-gray-500">Nenhuma rota disponível para o seu acesso.</p>;
+    return <p className="text-sm text-gray-500">{es ? 'Ninguna ruta disponible para su acceso.' : 'Nenhuma rota disponível para o seu acesso.'}</p>;
   }
 
   return (
@@ -242,7 +247,7 @@ export default function ArvoreEscopo({ estrutura, selecionadas, onChange }: Prop
           type="search"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          placeholder="Buscar rota, vendedor, empresa ou cidade"
+          placeholder={es ? 'Buscar ruta, vendedor, empresa o ciudad' : 'Buscar rota, vendedor, empresa ou cidade'}
           className="w-full border border-gray-300 rounded-lg pl-8 pr-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
       </div>
@@ -253,14 +258,14 @@ export default function ArvoreEscopo({ estrutura, selecionadas, onChange }: Prop
           onClick={() => toggle(todasAsRotas, true)}
           className="text-xs font-medium px-2 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100"
         >
-          Todos
+          {es ? 'Todas' : 'Todos'}
         </button>
         <button
           type="button"
           onClick={() => toggle(todasAsRotas, false)}
           className="text-xs font-medium px-2 py-1 rounded bg-gray-100 text-gray-600 hover:bg-gray-200"
         >
-          Nenhum
+          {es ? 'Ninguna' : 'Nenhum'}
         </button>
         <span className="ml-auto text-xs text-gray-500">
           {selecionadas.size} de {todasAsRotas.length}
@@ -279,6 +284,7 @@ export default function ArvoreEscopo({ estrutura, selecionadas, onChange }: Prop
           return (
             <div key={chaveP}>
               <Linha
+                es={es}
                 nivel={0}
                 rotulo={p.pais}
                 ids={idsP}
@@ -300,6 +306,7 @@ export default function ArvoreEscopo({ estrutura, selecionadas, onChange }: Prop
                   return (
                     <div key={chaveE}>
                       <Linha
+                es={es}
                         nivel={1}
                         rotulo={e.estado}
                         ids={idsE}
@@ -320,6 +327,7 @@ export default function ArvoreEscopo({ estrutura, selecionadas, onChange }: Prop
                           return (
                             <div key={chaveC}>
                               <Linha
+                es={es}
                                 nivel={2}
                                 rotulo={c.nome}
                                 ids={idsC}
@@ -338,6 +346,7 @@ export default function ArvoreEscopo({ estrutura, selecionadas, onChange }: Prop
                                   return (
                                     <div key={chaveEm}>
                                       <Linha
+                es={es}
                                         nivel={3}
                                         rotulo={em.nome}
                                         ids={idsEm}
@@ -351,6 +360,7 @@ export default function ArvoreEscopo({ estrutura, selecionadas, onChange }: Prop
                                       {abertoEm &&
                                         em.rotas.map((r) => (
                                           <Linha
+                es={es}
                                             key={r.rota_id}
                                             nivel={4}
                                             // O nome da rota sozinho não

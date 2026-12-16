@@ -43,6 +43,8 @@ interface Props {
   aberta: boolean;
   onAbrir: () => void;
   onFechar: () => void;
+  /** Idioma da moldura; o conteúdo (secoes) vem pronto de quem chama. */
+  idioma?: 'pt-BR' | 'es';
 }
 
 /** `**assim**` no começo do item vira o rótulo em negrito. */
@@ -57,7 +59,9 @@ function Texto({ texto }: { texto: string }) {
   );
 }
 
-export default function AjudaRelatorio({ titulo, secoes, aberta, onAbrir, onFechar }: Props) {
+export default function AjudaRelatorio({ titulo, secoes, aberta, onAbrir, onFechar, idioma = 'pt-BR' }: Props) {
+  const es = idioma === 'es';
+  const comoLer = es ? 'Cómo leer este informe' : 'Como ler este relatório';
   useEffect(() => {
     if (!aberta) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar(); };
@@ -69,8 +73,8 @@ export default function AjudaRelatorio({ titulo, secoes, aberta, onAbrir, onFech
     <>
       <button
         onClick={onAbrir}
-        aria-label="Como ler este relatório"
-        title="Como ler este relatório"
+        aria-label={comoLer}
+        title={comoLer}
         className="p-1 rounded-full text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
       >
         <HelpCircle className="w-[18px] h-[18px]" />
@@ -84,7 +88,7 @@ export default function AjudaRelatorio({ titulo, secoes, aberta, onAbrir, onFech
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={`Como ler: ${titulo}`}
+            aria-label={`${es ? 'Cómo leer' : 'Como ler'}: ${titulo}`}
             className="bg-white rounded-xl border border-gray-200 w-full max-w-2xl my-8 overflow-hidden"
           >
             <div className="flex items-start gap-3 px-5 py-3.5 border-b border-gray-100">
@@ -93,11 +97,11 @@ export default function AjudaRelatorio({ titulo, secoes, aberta, onAbrir, onFech
               </span>
               <div className="flex-1 min-w-0">
                 <h2 className="font-bold text-gray-900">{titulo}</h2>
-                <p className="text-[12px] text-gray-400">O que cada coisa faz, e onde engana.</p>
+                <p className="text-[12px] text-gray-400">{es ? 'Qué hace cada cosa, y dónde engaña.' : 'O que cada coisa faz, e onde engana.'}</p>
               </div>
               <button
                 onClick={onFechar}
-                aria-label="Fechar"
+                aria-label={es ? 'Cerrar' : 'Fechar'}
                 className="w-8 h-8 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 flex items-center justify-center flex-shrink-0"
               >
                 <X className="w-4 h-4" />

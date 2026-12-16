@@ -16,7 +16,7 @@ import { createClient } from '@/lib/supabase/client';
 import type {
   ClientesRelatorio, CobrancaPeriodo, EstruturaVisivel, FiltrosClientes,
   FiltrosCobranca, FiltrosMovimentacoes, FiltrosVendas, LiquidacoesPeriodo,
-  MovimentacoesPeriodo, VendasPeriodo,
+  MovimentacoesPeriodo, ResumoSemanal, VendasPeriodo,
 } from '@/types/relatorios';
 
 const supabase = createClient();
@@ -24,6 +24,25 @@ const supabase = createClient();
 const VAZIA: EstruturaVisivel = { sucesso: false, paises: [] };
 
 export const relatoriosService = {
+  /**
+   * Uma linha por rota e semana (segunda a domingo, pela data da liquidação).
+   * A tela monta as colunas e a aba Total; a conta é toda do banco — ver
+   * sql/2026-12-16_resumo_semanal.sql.
+   */
+  async buscarResumoSemanal(rotaIds: string[], de: string, ate: string): Promise<ResumoSemanal> {
+    const { data, error } = await supabase.rpc('fn_resumo_semanal', {
+      p_rotas: rotaIds,
+      p_de: de,
+      p_ate: ate,
+    });
+    if (error) {
+      console.error('Erro ao buscar resumo semanal:', error);
+      return { sucesso: false, mensagem: error.message, rotas: [], linhas: [] };
+    }
+    const r = (data ?? {}) as ResumoSemanal;
+    return { ...r, rotas: r.rotas ?? [], linhas: r.linhas ?? [] };
+  },
+
   /**
    * A árvore país › estado › cidade › empresa › rota que o usuário pode ver.
    * Já recortada pelo perfil — a tela não decide quem vê o quê.

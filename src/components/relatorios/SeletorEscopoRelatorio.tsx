@@ -29,12 +29,15 @@ interface Props {
   estrutura: EstruturaVisivel | null;
   selecionadas: Set<string>;
   onChange: (rotas: Set<string>) => void;
+  /** Idioma dos textos; padrão português. */
+  idioma?: 'pt-BR' | 'es';
 }
 
 /** O rótulo em partes, como o caminho do seletor da Liquidação Diária. */
-function rotuloEmPartes(estrutura: EstruturaVisivel | null, sel: Set<string>): string[] {
+function rotuloEmPartes(estrutura: EstruturaVisivel | null, sel: Set<string>, es: boolean): string[] {
+  const nRotas = (n: number) => es ? `${n} ruta${n > 1 ? 's' : ''}` : `${n} rota${n > 1 ? 's' : ''}`;
   if (sel.size === 0) return [];
-  if (!estrutura) return [`${sel.size} rota${sel.size > 1 ? 's' : ''}`];
+  if (!estrutura) return [nRotas(sel.size)];
 
   const empresas: { nome: string; rotas: { id: string; nome: string }[] }[] = [];
   const paises: { nome: string; ids: string[] }[] = [];
@@ -48,21 +51,22 @@ function rotuloEmPartes(estrutura: EstruturaVisivel | null, sel: Set<string>): s
     paises.push({ nome: p.pais, ids });
   }
   const total = paises.reduce((s, p) => s + p.ids.length, 0);
-  if (sel.size === total) return ['Tudo'];
+  if (sel.size === total) return [es ? 'Todo' : 'Tudo'];
 
   // Todas as marcadas numa empresa só: nomeia a empresa.
   const daEmpresa = empresas.find((em) => em.rotas.some((r) => sel.has(r.id)));
   if (daEmpresa && Array.from(sel).every((id) => daEmpresa.rotas.some((r) => r.id === id))) {
     if (sel.size === daEmpresa.rotas.length) return [daEmpresa.nome];
     if (sel.size === 1) return [daEmpresa.nome, daEmpresa.rotas.find((r) => sel.has(r.id))!.nome];
-    return [daEmpresa.nome, `${sel.size} rotas`];
+    return [daEmpresa.nome, nRotas(sel.size)];
   }
 
   const pais = paises.find((p) => p.ids.length === sel.size && p.ids.every((i) => sel.has(i)));
-  return [pais ? pais.nome : `${sel.size} rotas`];
+  return [pais ? pais.nome : nRotas(sel.size)];
 }
 
-export default function SeletorEscopoRelatorio({ estrutura, selecionadas, onChange }: Props) {
+export default function SeletorEscopoRelatorio({ estrutura, selecionadas, onChange, idioma = 'pt-BR' }: Props) {
+  const es = idioma === 'es';
   const [aberto, setAberto] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -85,7 +89,7 @@ export default function SeletorEscopoRelatorio({ estrutura, selecionadas, onChan
     };
   }, [aberto]);
 
-  const partes = useMemo(() => rotuloEmPartes(estrutura, selecionadas), [estrutura, selecionadas]);
+  const partes = useMemo(() => rotuloEmPartes(estrutura, selecionadas, es), [estrutura, selecionadas, es]);
 
   const conteudo = (
     <div className="relative min-w-0" ref={caixa}>
@@ -93,12 +97,12 @@ export default function SeletorEscopoRelatorio({ estrutura, selecionadas, onChan
         type="button"
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
-        title="Escolher a empresa ou rota do relatório"
+        title={es ? 'Elegir la empresa o ruta del informe' : 'Escolher a empresa ou rota do relatório'}
         className="flex items-center gap-2 px-3 py-2 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors max-w-2xl min-w-0 overflow-hidden"
       >
         <MapPin className="w-4 h-4 text-blue-600 flex-shrink-0" />
         {partes.length === 0 ? (
-          <span className="text-sm text-gray-500">Selecione a empresa ou rota</span>
+          <span className="text-sm text-gray-500">{es ? 'Seleccione la empresa o ruta' : 'Selecione a empresa ou rota'}</span>
         ) : (
           <span className="flex items-center gap-1 text-sm min-w-0 overflow-hidden">
             {partes.map((p, i) => (
@@ -117,12 +121,12 @@ export default function SeletorEscopoRelatorio({ estrutura, selecionadas, onChan
       {aberto && (
         <div className="absolute left-0 top-full mt-2 w-96 max-w-[90vw] bg-white rounded-xl shadow-xl border border-gray-200 z-50">
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-            <span className="font-semibold text-gray-800">Escopo do relatório</span>
+            <span className="font-semibold text-gray-800">{es ? 'Alcance del informe' : 'Escopo do relatório'}</span>
             <button
               type="button"
               onClick={() => setAberto(false)}
               className="p-1 hover:bg-gray-100 rounded"
-              aria-label="Fechar"
+              aria-label={es ? 'Cerrar' : 'Fechar'}
             >
               <X className="w-4 h-4 text-gray-500" />
             </button>
@@ -130,10 +134,10 @@ export default function SeletorEscopoRelatorio({ estrutura, selecionadas, onChan
           <div className="p-3 max-h-[70vh] overflow-y-auto">
             {!estrutura ? (
               <div className="flex items-center gap-2 text-sm text-gray-400">
-                <Loader2 className="w-4 h-4 animate-spin" /> Carregando estrutura…
+                <Loader2 className="w-4 h-4 animate-spin" /> {es ? 'Cargando estructura…' : 'Carregando estrutura…'}
               </div>
             ) : (
-              <ArvoreEscopo estrutura={estrutura} selecionadas={selecionadas} onChange={onChange} />
+              <ArvoreEscopo estrutura={estrutura} selecionadas={selecionadas} onChange={onChange} idioma={idioma} />
             )}
           </div>
         </div>
