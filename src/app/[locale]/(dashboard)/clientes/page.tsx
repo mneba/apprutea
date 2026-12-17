@@ -360,7 +360,10 @@ export default function ClientesPage() {
   // banco é `fn_pode_venda_web` (as funções de venda a consultam); aqui a
   // leitura é a mesma — permissão VENDA_WEB (todos/guardar) — só para
   // decidir se o botão aparece. Editar cadastro continua com GESTAO_CLIENTES.
+  // ADMIN vende sempre, sem os limites do vendedor (16/12/2026); quem tem só a
+  // permissão vende dentro deles — o banco decide e pede autorização.
   const podeNovoCliente = isSuperAdmin
+    || profile?.tipo_usuario === 'ADMIN'
     || permissoes?.['VENDA_WEB']?.pode_todos === true
     || permissoes?.['VENDA_WEB']?.pode_guardar === true;
   const empresaId = localizacao?.empresa_id;

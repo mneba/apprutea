@@ -1,6 +1,6 @@
 'use client';
 
-import { hojeNoFuso, somarDias } from '@/utils/dateFormat';
+import { hojeNoFuso, somarDias, formatarHora } from '@/utils/dateFormat';
 import { moeda } from '@/utils/moeda';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
@@ -289,6 +289,10 @@ function LinhaExtrato({
         <div className={`text-sm tabular-nums ${isAnulado ? 'text-gray-400' : 'text-gray-600'}`}>
           {formatarData(movimento.data_lancamento)}
         </div>
+        {/* Hora do registro, no fuso da empresa (Julio, 14/12/2026) */}
+        {movimento.created_at && (
+          <div className="text-[11px] text-gray-400 tabular-nums">{formatarHora(movimento.created_at)}</div>
+        )}
         {temDataLiqDiferente && (
           <span
             className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-medium whitespace-nowrap"

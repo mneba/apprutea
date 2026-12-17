@@ -28,6 +28,8 @@ import ListaRelatorio, { Paginacao } from '@/components/relatorios/ListaRelatori
 import { relatoriosService } from '@/services/relatorios';
 import type { CobrancaPeriodo, LinhaCobranca } from '@/types/relatorios';
 import { baixarCsv, numCsv } from '@/utils/csv';
+import { formatarHoraNoFuso } from '@/utils/dateFormat';
+import { createClient } from '@/lib/supabase/client';
 
 interface Props {
   /** A listagem só consulta quando está no palco. */
@@ -50,15 +52,10 @@ const diaCurto = (d: string) => {
   return `${dd}/${m}`;
 };
 
-/** Timestamp do banco → `HH:MM`. Vem sem `Z` mas é UTC. */
-const hora = (ts: string) => {
-  if (!ts) return '';
-  const utc = ts.endsWith('Z') || ts.includes('+') ? ts : `${ts}Z`;
-  const d = new Date(utc);
-  return isNaN(d.getTime())
-    ? ''
-    : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-};
+// A hora sai no fuso da ROTA da linha (16/12/2026, Julio): antes saía no
+// fuso do navegador, e o mesmo pagamento da Paola 2 (Colômbia) aparecia 17:57
+// no Extrato e 19:57 aqui. O relatório junta rotas de fusos diferentes, então
+// o fuso vem por rota, não do cabeçalho.
 
 const TIPOS: Record<string, { rotulo: string; classe: string }> = {
   PAGAMENTO: { rotulo: 'Pagamento', classe: 'bg-emerald-50 text-emerald-700' },
@@ -72,6 +69,23 @@ const campo =
   'border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500';
 
 export default function PainelCobranca({ aberto, rotaIds, de, ate }: Props) {
+  // Fuso de cada rota (empresas.timezone), lido uma vez por escopo. Falha na
+  // leitura cai no fuso da empresa do cabeçalho.
+  const [fusoPorRota, setFusoPorRota] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!aberto || rotaIds.length === 0) return;
+    createClient().from('rotas').select('nome, empresas(timezone)').in('id', rotaIds)
+      .then(({ data }) => {
+        const m: Record<string, string> = {};
+        (data || []).forEach((r: any) => {
+          const tz = Array.isArray(r.empresas) ? r.empresas[0]?.timezone : r.empresas?.timezone;
+          if (r.nome && tz) m[r.nome] = tz;
+        });
+        setFusoPorRota(m);
+      }, () => setFusoPorRota({}));
+  }, [aberto, rotaIds]);
+  const hora = (l: LinhaCobranca) => formatarHoraNoFuso(l.quando, l.rota_nome ? fusoPorRota[l.rota_nome] : null);
+
   const [dados, setDados] = useState<CobrancaPeriodo | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState('');
@@ -110,7 +124,7 @@ export default function PainelCobranca({ aberto, rotaIds, de, ate }: Props) {
       `cobranca_${de}_a_${ate}`,
       [
         { cabecalho: 'Dia', valor: (l) => l.data_operacional },
-        { cabecalho: 'Hora', valor: (l) => hora(l.quando) },
+        { cabecalho: 'Hora', valor: (l) => hora(l) },
         { cabecalho: 'Cliente', valor: (l) => l.cliente_nome },
         { cabecalho: 'Documento', valor: (l) => l.cliente_documento },
         { cabecalho: 'Rota', valor: (l) => l.rota_nome },
@@ -212,7 +226,7 @@ export default function PainelCobranca({ aberto, rotaIds, de, ate }: Props) {
                 <tr key={l.registro_id} className="hover:bg-gray-50 align-top">
                   <td className="px-3 py-2 whitespace-nowrap text-gray-900">
                     {diaCurto(l.data_operacional)}
-                    <span className="block text-[11px] text-gray-400">{hora(l.quando)}</span>
+                    <span className="block text-[11px] text-gray-400">{hora(l)}</span>
                   </td>
                   <td className="px-3 py-2">
                     <span className="text-gray-900">{l.cliente_nome || '—'}</span>

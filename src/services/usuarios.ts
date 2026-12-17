@@ -455,13 +455,26 @@ export const usuariosService = {
     return data?.[0] || null;
   },
 
-  async validarTetoPermissoes(userId: string, empresaId: string): Promise<{
+  /**
+   * Julga as permissões da TELA (16/12/2026), não as gravadas: antes,
+   * desmarcar o excesso não destravava o Salvar. VENDA_WEB fica fora do teto.
+   */
+  async validarTetoPermissoes(userId: string, empresaId: string, permissoes?: Partial<UserPermissao>[]): Promise<{
     valido: boolean;
     modulos_excedidos: string[];
   }> {
     const { data, error } = await supabase.rpc('fn_validar_teto_permissoes', {
       p_user_id: userId,
       p_empresa_id: empresaId,
+      p_permissoes: permissoes
+        ? permissoes.filter((p) => p.modulo_id).map((p) => ({
+            modulo_id: p.modulo_id,
+            pode_todos: !!p.pode_todos,
+            pode_guardar: !!p.pode_guardar,
+            pode_buscar: !!p.pode_buscar,
+            pode_eliminar: !!p.pode_eliminar,
+          }))
+        : null,
     });
     if (error) throw error;
     return data || { valido: true, modulos_excedidos: [] };

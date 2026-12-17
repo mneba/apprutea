@@ -40,7 +40,7 @@ const cartoes: Cartao[] = [
   {
     titulo: 'Resumo semanal',
     descricao:
-      'Uma coluna por semana, por rota e no total: clientes novos, média diária, cobrado, emprestado, gastos, utilidade, caixa e carteira. Cada aba baixa o seu Excel.',
+      'Uma coluna por semana, por rota e no total: clientes novos, média diária, cobrado, emprestado, gastos, lucro previsto, caixa e carteira. Cada aba baixa o seu Excel.',
     href: '/relatorios/resumo-semanal',
     icon: CalendarRange,
     cor: 'bg-amber-100 text-amber-600',

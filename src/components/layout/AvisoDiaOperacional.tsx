@@ -94,6 +94,10 @@ export function AvisoDiaOperacional({ rotaId, variante = 'faixa', className = ''
       <div className="min-w-0 text-sm">
         <span className="font-semibold">{titulo}.</span>{' '}
         <span>{corpo}</span>
+        {/* Pedido do Julio (12/12/2026): o aviso recomenda, não obriga. */}
+        <span className="block text-xs text-amber-800 mt-0.5">
+          Por segurança, mantenha fechados os dias anteriores. Para corrigir um dia, reabra, ajuste e feche em seguida.
+        </span>
       </div>
     </div>
   );

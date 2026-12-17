@@ -1,7 +1,7 @@
 'use client';
 
 import { limitarCasas } from '@/utils/moeda';
-import { formatarDataHora as formatarDataHoraRegua, hojeNoFuso } from '@/utils/dateFormat';
+import { formatarDataHora as formatarDataHoraRegua, formatarHora, hojeNoFuso } from '@/utils/dateFormat';
 import { moeda } from '@/utils/moeda';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
@@ -3550,7 +3550,10 @@ export default function LiquidacaoDiariaPage() {
                                           ? <>Parcela {c.numero_parcela}{c.total_parcelas ? `/${c.total_parcelas}` : ''}</>
                                           : (c.descricao || 'Cobrança')}
                                       </p>
-                                      <p className="text-[11px] text-gray-400">{c.forma_pagamento || 'Dinheiro'}</p>
+                                      {/* + hora do registro, no fuso da rota (Julio, 14/12/2026) */}
+                                      <p className="text-[11px] text-gray-400">
+                                        {c.forma_pagamento || 'Dinheiro'}{c.created_at ? ` · ${formatarHora(c.created_at)}` : ''}
+                                      </p>
                                       {/* Quitação de várias parcelas = UM lançamento sem ref_parcela_id. O estorno
                                           por parcela recusa; desde 27/11/2026 o caminho é "Estornar quitação"
                                           (fn_estornar_quitacao), com o dia aberto ou reaberto. Sem dia aberto, ou sem

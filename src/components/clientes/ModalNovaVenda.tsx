@@ -186,6 +186,10 @@ Motivo: ${h.motivo}` : '')
   const [activeTab, setActiveTab] = useState<TabType>('cliente');
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState('');
+  // Venda que passou do limite do vendedor e virou pedido de autorização
+  // (16/12/2026): quem vende pelo web sem ser admin segue os limites da rota.
+  // Não é erro — a mensagem sai em azul e o Confirmar trava até fechar.
+  const [pedidoEnviado, setPedidoEnviado] = useState('');
   const [uploadingFoto, setUploadingFoto] = useState(false);
   // Verificação de liquidação aberta na rota (apenas aviso no modal)
   const [liquidacaoAberta, setLiquidacaoAberta] = useState<boolean | null>(null);
@@ -325,6 +329,7 @@ Motivo: ${h.motivo}` : '')
     if (isOpen) {
       setActiveTab(isNovoCliente ? 'cliente' : 'emprestimo');
       setErro('');
+      setPedidoEnviado('');
       
       // Valor PROVISÓRIO, só para o campo não abrir vazio. A sugestão de
       // verdade é a liquidação + 1 e chega no efeito que busca a liquidação
@@ -742,8 +747,13 @@ Motivo: ${h.motivo}` : '')
       
       onSucesso();
     } catch (error: any) {
-      console.error('Erro ao salvar:', error);
-      setErro(error.message || 'Erro ao salvar');
+      const msg: string = error?.message || 'Erro ao salvar';
+      if (msg.startsWith('[AUTORIZAÇÃO]')) {
+        setPedidoEnviado(msg.replace('[AUTORIZAÇÃO]', '').trim());
+      } else {
+        console.error('Erro ao salvar:', error);
+        setErro(msg);
+      }
     } finally {
       setSaving(false);
     }
@@ -917,6 +927,17 @@ Motivo: ${h.motivo}` : '')
           <div className="mx-6 mt-4 flex items-center gap-3 p-4 bg-red-50 rounded-xl border border-red-200">
             <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
             <p className="text-sm text-red-700">{erro}</p>
+          </div>
+        )}
+
+        {pedidoEnviado && (
+          <div className="mx-6 mt-4 flex items-start gap-3 p-4 bg-blue-50 rounded-xl border border-blue-200">
+            <AlertCircle className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-blue-800">
+              <p className="font-medium">Enviado para autorização</p>
+              <p className="mt-0.5">{pedidoEnviado}</p>
+              <p className="mt-1 text-blue-700">Depois de aprovado, refaça a venda com o mesmo documento.</p>
+            </div>
           </div>
         )}
 
@@ -1598,7 +1619,7 @@ Motivo: ${h.motivo}` : '')
           {activeTab === 'resumo' && (
             <button
               onClick={handleSalvar}
-              disabled={saving || liquidacaoAberta === false || (!!cliente && (checandoTipo || tipoVenda === null))}
+              disabled={saving || !!pedidoEnviado || liquidacaoAberta === false || (!!cliente && (checandoTipo || tipoVenda === null))}
               title={liquidacaoAberta === false ? 'É necessário ter uma liquidação aberta nesta rota para registrar a venda'
                 : (!!cliente && tipoVenda === null) ? 'Aguardando a leitura dos empréstimos do cliente nesta rota' : undefined}
               className="flex items-center gap-2 px-6 py-2.5 bg-green-600 text-white rounded-xl hover:bg-green-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"

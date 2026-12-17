@@ -90,6 +90,22 @@ export function formatarHora(input: string | Date | null | undefined): string {
   return fmt(input, { hour: '2-digit', minute: '2-digit' });
 }
 
+/**
+ * "HH:mm" num fuso EXPLÍCITO — para relatório que junta rotas de fusos
+ * diferentes, onde o fuso da empresa do cabeçalho não serve (16/12/2026: o
+ * relatório de cobrança mostrava a hora do navegador). Sem fuso, o da rota.
+ */
+export function formatarHoraNoFuso(input: string | Date | null | undefined, fuso?: string | null): string {
+  if (!input) return '';
+  const d = paraInstante(input);
+  if (isNaN(d.getTime())) return '';
+  try {
+    return d.toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: fuso || fusoExibicao });
+  } catch {
+    return d.toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: fusoExibicao });
+  }
+}
+
 /** "HH:mm:ss" de um timestamp, no fuso da rota. */
 export function formatarHoraSegundos(input: string | Date | null | undefined): string {
   return fmt(input, { hour: '2-digit', minute: '2-digit', second: '2-digit' });

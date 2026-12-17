@@ -367,6 +367,7 @@ export default function UsuariosPage() {
               <thead className="sticky top-0 z-10">
                 <tr className="bg-gray-50 border-b border-gray-200">
                   <th className="px-4 py-3 text-left font-semibold text-gray-700 bg-gray-50">Usuário</th>
+                  <th className="px-4 py-3 text-left font-semibold text-gray-700 bg-gray-50">Tipo</th>
                   <th className="px-4 py-3 text-left font-semibold text-gray-700 bg-gray-50">Empresa</th>
                   <th className="px-4 py-3 text-left font-semibold text-gray-700 bg-gray-50">Status</th>
                   <th className="px-4 py-3 text-left font-semibold text-gray-700 bg-gray-50">Código</th>
@@ -377,14 +378,14 @@ export default function UsuariosPage() {
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-16 text-center">
+                    <td colSpan={7} className="px-4 py-16 text-center">
                       <Loader2 className="w-6 h-6 text-blue-600 animate-spin mx-auto mb-2" />
                       <p className="text-sm text-gray-500">Carregando usuários...</p>
                     </td>
                   </tr>
                 ) : usuariosFiltrados.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-16 text-center">
+                    <td colSpan={7} className="px-4 py-16 text-center">
                       <User className="w-12 h-12 mx-auto mb-3 text-gray-200" />
                       <p className="text-gray-500 text-sm">Nenhum usuário encontrado</p>
                     </td>
@@ -419,6 +420,23 @@ export default function UsuariosPage() {
                               </p>
                             </div>
                           </div>
+                        </td>
+
+                        {/* Tipo (16/12/2026): quem está acima precisa ver o tipo de quem está abaixo */}
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {(() => {
+                            const t = usuario.tipo_usuario;
+                            const [rotulo, cor] =
+                              t === 'SUPER_ADMIN' ? ['Super admin', 'bg-purple-50 text-purple-700 border-purple-200']
+                              : t === 'ADMIN' ? ['Administrador', 'bg-blue-50 text-blue-700 border-blue-200']
+                              : t === 'MONITOR' ? ['Monitor', 'bg-orange-50 text-orange-700 border-orange-200']
+                              : ['Padrão', 'bg-gray-50 text-gray-600 border-gray-200'];
+                            return (
+                              <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded-full border ${cor}`}>
+                                {rotulo}
+                              </span>
+                            );
+                          })()}
                         </td>
 
                         {/* Empresa */}

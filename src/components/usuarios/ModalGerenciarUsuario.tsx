@@ -709,10 +709,23 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
         }
       }
 
-      // Validar teto de permissões para USUARIO_PADRAO
+      // Admin vende pelo web sempre (16/12/2026): a permissão fica gravada
+      // ligada para ADMIN e SUPER_ADMIN, e a tela não deixa desligá-la.
+      const permissoesFinais: Record<string, UserPermissao> = { ...permissoes };
+      if (moduloVendaWeb && (tipoFinal === 'ADMIN' || tipoFinal === 'SUPER_ADMIN')) {
+        permissoesFinais[moduloVendaWeb.id] = {
+          ...(permissoesFinais[moduloVendaWeb.id] || { modulo_id: moduloVendaWeb.id, user_id: usuario.user_id }),
+          pode_todos: true, pode_guardar: true, pode_buscar: true, pode_eliminar: true,
+        } as UserPermissao;
+      }
+
+      // Validar teto de permissões para USUARIO_PADRAO — contra as permissões
+      // da TELA (16/12/2026): antes o banco olhava as gravadas, e desmarcar o
+      // excesso não destravava o Salvar.
       if (tipoFinal === 'USUARIO_PADRAO' && empresasIds.length > 0) {
         for (const empresaId of empresasIds) {
-          const validacao = await usuariosService.validarTetoPermissoes(usuario.user_id, empresaId);
+          const validacao = await usuariosService.validarTetoPermissoes(
+            usuario.user_id, empresaId, Object.values(permissoesFinais));
           if (!validacao.valido) {
             setSaving(false);
             setAviso(
@@ -738,7 +751,7 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
       } as any);
 
       if (!ehMonitor) {
-        await usuariosService.salvarPermissoes(usuario.user_id, Object.values(permissoes));
+        await usuariosService.salvarPermissoes(usuario.user_id, Object.values(permissoesFinais));
       }
 
       const liberacoesArray = colunasLiberacao.flatMap((col) =>
@@ -1147,7 +1160,49 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
                   </div>
                   )}
 
-                  {/* Seletor de Tipo removido — admin é definido no cadastro da empresa */}
+                  {/* TIPO DO USUÁRIO (16/12/2026, Mauricio): quem está acima vê o tipo
+                      de quem está abaixo e pode mudá-lo. SUPER_ADMIN muda admin e
+                      padrão; ADMIN promove o padrão da sua empresa (o banco confere
+                      a empresa em tr_00_perfil_guarda_escopo). SUPER_ADMIN não se
+                      muda por aqui. Admin TITULAR continua no cadastro da empresa. */}
+                  {!modoProprioPerfil && !ehMonitor && (() => {
+                    const podeMudarTipo = usuario.tipo_usuario !== 'SUPER_ADMIN' && (
+                      editorIsSuperAdmin
+                      || (editorProfile?.tipo_usuario === 'ADMIN' && usuario.tipo_usuario !== 'ADMIN'));
+                    const rotulo = usuario.tipo_usuario === 'SUPER_ADMIN' ? 'Super admin'
+                      : tipoUsuario === 'ADMIN' ? 'Administrador' : 'Usuário padrão';
+                    return (
+                      <div className="flex items-center justify-between gap-4 p-4 bg-gray-50 border border-gray-200 rounded-xl">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-900">Tipo de usuário</p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            Administrador aprova pedidos e vende pelo web sem limite. Usuário padrão segue as permissões.
+                          </p>
+                        </div>
+                        {podeMudarTipo ? (
+                          <div className="flex flex-shrink-0 rounded-lg border border-gray-300 overflow-hidden text-sm">
+                            {(['USUARIO_PADRAO', 'ADMIN'] as const).map((t) => (
+                              <button
+                                key={t}
+                                type="button"
+                                disabled={copiandoPermissoes}
+                                onClick={() => { if (tipoUsuario !== t) handleMudarTipoUsuario(t); }}
+                                className={`px-3 py-1.5 font-medium transition-colors ${
+                                  tipoUsuario === t ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100'
+                                }`}
+                              >
+                                {t === 'ADMIN' ? 'Administrador' : 'Padrão'}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="flex-shrink-0 px-3 py-1 text-sm font-medium rounded-lg bg-white border border-gray-200 text-gray-700">
+                            {rotulo}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Lista de acessos configurados */}
                   <div className="space-y-3">
@@ -1418,10 +1473,14 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
 
                   {moduloVendaWeb && (() => {
                     const p = permissoes[moduloVendaWeb.id];
-                    const ligado = !!(p?.pode_todos || p?.pode_guardar);
+                    // ADMIN e SUPER_ADMIN vendem sempre, sem os limites do
+                    // vendedor (16/12/2026): ligada e travada.
+                    const alvoEhAdmin = usuario.tipo_usuario === 'SUPER_ADMIN' || tipoUsuario === 'ADMIN';
+                    const ligado = alvoEhAdmin || !!(p?.pode_todos || p?.pode_guardar);
                     const editorPerm = permissoesEditor[moduloVendaWeb.id];
-                    const podeConceder = editorIsSuperAdmin || !!(editorPerm?.pode_todos || editorPerm?.pode_guardar);
-                    const editavel = podeConceder;
+                    const podeConceder = editorIsSuperAdmin || editorProfile?.tipo_usuario === 'ADMIN'
+                      || !!(editorPerm?.pode_todos || editorPerm?.pode_guardar);
+                    const editavel = podeConceder && !alvoEhAdmin;
                     const alternar = () => {
                       if (!editavel) return;
                       const v = !ligado;
@@ -1438,9 +1497,11 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-gray-800">Venda pelo web</p>
                           <p className="text-xs text-gray-500 mt-0.5">
-                            Novo Cliente e Nova Venda na tela Clientes. Quem tem não fica sujeito aos limites do vendedor.
+                            {alvoEhAdmin
+                              ? 'Administrador sempre pode vender pelo web, sem os limites do vendedor.'
+                              : 'Novo Cliente e Nova Venda na tela Clientes, dentro dos limites do vendedor da rota. O que passar do limite vira pedido de autorização.'}
                           </p>
-                          {!podeConceder && (
+                          {!podeConceder && !alvoEhAdmin && (
                             <p className="text-xs text-gray-400 mt-1">Só quem tem esta permissão pode concedê-la.</p>
                           )}
                         </div>
