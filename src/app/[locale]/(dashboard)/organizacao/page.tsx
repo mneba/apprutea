@@ -35,7 +35,7 @@ import type { EmpresaResumo, RotaResumo, ResumoGeral, VendedorDisponivel, Socio,
 import ModalGerenciarCidades from '@/components/organizacao/ModalGerenciarCidades';
 import AjudaParcelasPorVisita from '@/components/organizacao/AjudaParcelasPorVisita';
 import { ExcluirCadastro } from '@/components/ui/ExcluirCadastro';
-import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
+import { erroDocumento, paisDoFuso } from '@/utils/documento';
 
 type ViewMode = 'empresas' | 'rotas';
 
@@ -1167,9 +1167,10 @@ export default function OrganizacaoPage() {
   // CPF/CNPJ no Brasil (06/12/2026): empresa e sócio, pelo fuso do estado
   // escolhido no formulário. Só o que muda. O gatilho tr_zz_documento_br
   // confere de novo. Ver utils/documento.ts.
-  const empresaFormNoBrasil = fusoNoBrasil(hierarquias.find((h) => h.id === hierarquiaIdEmpresa)?.timezone);
-  const erroCnpjEmpresa = erroDocumentoBr(cnpjEmpresa, empresaFormNoBrasil, empresaEditando?.cnpj || '');
-  const erroDocSocio = erroDocumentoBr(novoSocioDocumento, empresaFormNoBrasil);
+  // Colômbia por formato desde 19/12/2026 (NIT na empresa, cédula no sócio).
+  const paisEmpresaForm = paisDoFuso(hierarquias.find((h) => h.id === hierarquiaIdEmpresa)?.timezone);
+  const erroCnpjEmpresa = erroDocumento(cnpjEmpresa, paisEmpresaForm, empresaEditando?.cnpj || '', 'EMPRESA');
+  const erroDocSocio = erroDocumento(novoSocioDocumento, paisEmpresaForm);
 
   const handleAdicionarSocio = () => {
     if (!novoSocioNome.trim() || !novoSocioDocumento.trim() || !novoSocioPercentual) {

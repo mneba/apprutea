@@ -65,7 +65,7 @@ import type {
 import { useTrabalhaCredito, useParcelasPorVisita } from '@/hooks/useTrabalhaCredito';
 import { ListaVisitas } from '@/components/emprestimos/ListaVisitas';
 import { parcelaDeValorUnico } from '@/utils/creditoEmTela';
-import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
+import { erroDocumento as erroDocumentoPais, paisDoFuso } from '@/utils/documento';
 
 // =====================================================
 // HELPERS
@@ -858,8 +858,8 @@ function FormularioEdicao({
   // antigo inválido não trava a edição de outro campo. Fuso da empresa
   // selecionada; o banco confere de novo (fn_atualizar_cliente).
   const { localizacao: localizacaoDoc } = useUser();
-  const erroDocumento = erroDocumentoBr(
-    form.documento, fusoNoBrasil((localizacaoDoc?.empresa as any)?.timezone), cliente.documento || '');
+  const erroDocumento = erroDocumentoPais(
+    form.documento, paisDoFuso((localizacaoDoc?.empresa as any)?.timezone), cliente.documento || '');
 
   // Permissão para alterar status do cliente (módulo GESTAO_CLIENTES, ação 'eliminar')
   const { podeAcessar: podeAlterarStatus } = usePermissaoModulo('GESTAO_CLIENTES', 'eliminar');

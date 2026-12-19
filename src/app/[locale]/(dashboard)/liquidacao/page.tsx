@@ -2402,25 +2402,11 @@ export default function LiquidacaoDiariaPage() {
       // a linha da parcela em pauta, não a primeira que veio (ordem por uuid)
       items.push({ cliente: pautaPorCliente.get(c.cliente_id) ?? c, evento: eventosPorCliente.get(c.cliente_id) });
     }
-    for (const emp of emprestimosDoDia) {
-      if (seen.has(emp.cliente_id)) continue;
-      const ev = eventosPorCliente.get(emp.cliente_id);
-      if (!ev) continue;
-      // ⭐ Usar nome real do cliente (vem do join com clientes)
-      const nomeCliente = emp.clientes?.nome || '(cliente do empréstimo)';
-      const fake = {
-        cliente_id: emp.cliente_id, nome: nomeCliente, consecutivo: '',
-        telefone_celular: '', endereco: '', rota_id: rota?.id || '', parcela_id: emp.id,
-        numero_parcela: 0, numero_parcelas: emp.numero_parcelas, valor_parcela: 0,
-        valor_pago_parcela: 0, valor_principal: emp.valor_principal, saldo_emprestimo: 0,
-        status_dia: 'PENDENTE', tem_parcelas_vencidas: false, total_parcelas_vencidas: 0,
-        permite_emprestimo_adicional: false,
-      } as any;
-      seen.add(emp.cliente_id);
-      items.push({ cliente: fake, evento: ev });
-    }
+    // Quem SÓ recebeu empréstimo no dia, sem parcela a cobrar nem pagamento,
+    // não entra mais (18/12/2026): a lista é a mesma do app — quem tem parcela
+    // a cobrar no dia, mais quem pagou no dia. A venda segue no Extrato.
     return items;
-  }, [clientesDia, emprestimosDoDia, eventosPorCliente, rota, pautaPorCliente]);
+  }, [clientesDia, eventosPorCliente, pautaPorCliente]);
 
   // ============================================================
   // ESCOPO DA LISTA: do dia x carregados

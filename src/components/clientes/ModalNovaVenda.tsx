@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { clientesService } from '@/services/clientes';
 import { useUser } from '@/contexts/UserContext';
-import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
+import { erroDocumento as erroDocumentoPais, paisDoFuso } from '@/utils/documento';
 import { createClient } from '@/lib/supabase/client';
 import type { 
   Cliente,
@@ -130,7 +130,7 @@ export function ModalNovaVenda({
     const isNovoCliente = !cliente;
     // CPF/CNPJ no Brasil (06/12/2026), pelo fuso da empresa selecionada. O
     // banco confere de novo (fn_nova_venda_completa). Ver utils/documento.ts.
-    const empresaNoBrasil = fusoNoBrasil((localizacao?.empresa as any)?.timezone);
+    const paisEmpresa = paisDoFuso((localizacao?.empresa as any)?.timezone);  // + Colômbia (19/12/2026)
     const [documentoTocado, setDocumentoTocado] = useState(false);
 
   // CLIENTE SUSPENSO não abre o formulário (Julio, 14/10/2026): antes a tela
@@ -200,7 +200,7 @@ Motivo: ${h.motivo}` : '')
   // === Dados do Cliente ===
   const [nome, setNome] = useState('');
   const [documento, setDocumento] = useState('');
-  const erroDocumento = isNovoCliente ? erroDocumentoBr(documento, empresaNoBrasil) : null;
+  const erroDocumento = isNovoCliente ? erroDocumentoPais(documento, paisEmpresa) : null;
   // Documento que já é de um cliente DA EMPRESA (Julio, 14/10 e 03/12/2026):
   // o web avisa ao sair do campo, como o app, em vez de só o Confirmar
   // recusar. fn_cliente_por_documento usa a normalização do índice único.

@@ -38,7 +38,7 @@ import { AnexosVendedor } from './AnexosVendedor';
 import { vendedoresService } from '@/services/vendedores';
 import { ModalCodigoAcesso } from './ModalCodigoAcesso';
 import { useUser } from '@/contexts/UserContext';
-import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
+import { erroDocumento, paisDoFuso } from '@/utils/documento';
 import {
   EditorModeloRecibo,
   MODELO_RECIBO_PADRAO,
@@ -525,7 +525,7 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
     const erros: { email?: string; telefone?: string; documento?: string } = {};
     // CPF/CNPJ no Brasil (06/12/2026), pela mesma regra: só o que mudou. O
     // gatilho tr_zz_documento_br confere de novo. Ver utils/documento.ts.
-    const eDoc = erroDocumentoBr(documento, fusoNoBrasil((localizacao?.empresa as any)?.timezone), vendedor?.documento || '');
+    const eDoc = erroDocumento(documento, paisDoFuso((localizacao?.empresa as any)?.timezone), vendedor?.documento || '');
     if (eDoc) erros.documento = eDoc;
     if (emailLimpo && emailLimpo !== (vendedor?.email || '').trim() && !EMAIL_VALIDO.test(emailLimpo)) {
       erros.email = 'E-mail inválido. Ex.: nome@empresa.com';

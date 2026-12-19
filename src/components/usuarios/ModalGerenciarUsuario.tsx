@@ -30,7 +30,7 @@ import { useUser } from '@/contexts/UserContext';
 import { usuariosService } from '@/services/usuarios';
 import { organizacaoService } from '@/services/organizacao';
 import type { UserProfile, Hierarquia, Cidade, Empresa, Rota, ModuloSistema, UserPermissao } from '@/types/database';
-import { erroDocumentoBr, fusoNoBrasil } from '@/utils/documento';
+import { erroDocumento as erroDocumentoPais, paisDoFuso } from '@/utils/documento';
 
 interface Props {
   usuario: UserProfile;
@@ -662,9 +662,12 @@ export function ModalGerenciarUsuario({ usuario, onClose, onSave, onStatusChange
   };
 
   // === SALVAR ===
-  const usuarioNoBrasil = selecoes.some((sel) =>
-    fusoNoBrasil((todasEmpresas.find((e) => e.id === sel.empresa_id) as any)?.timezone));
-  const erroDocumento = erroDocumentoBr(documento, usuarioNoBrasil, (usuario as any)?.documento || '');
+  // Brasil se alguma empresa dele é do Brasil; senão Colômbia se alguma é (19/12/2026),
+  // a mesma ordem do gatilho fn_documento_br_guarda.
+  const paisesUsuario = selecoes.map((sel) =>
+    paisDoFuso((todasEmpresas.find((e) => e.id === sel.empresa_id) as any)?.timezone));
+  const paisUsuario = paisesUsuario.includes('BR') ? 'BR' : paisesUsuario.includes('CO') ? 'CO' : null;
+  const erroDocumento = erroDocumentoPais(documento, paisUsuario, (usuario as any)?.documento || '');
 
   const handleSalvar = async () => {
     setSaving(true);
