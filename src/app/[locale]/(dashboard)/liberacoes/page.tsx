@@ -81,6 +81,12 @@ const TIPO_CONFIG: Record<string, { titulo: string; subtitulo: string; icone: st
     icone: '📈',
     cor: 'amber'
   },
+  'PAGAMENTO_EXCEDE_PARCELAS': {
+    titulo: 'Parcelas do dia excedidas',
+    subtitulo: 'Pagamento ou quitação acima do limite',
+    icone: '🧾',
+    cor: 'amber'
+  },
   'RENOVACAO_TAXA_ZERO': {
     titulo: 'Empréstimo a 0% de juros',
     subtitulo: 'Renovação ou adicional, sem juros',
@@ -1765,7 +1771,7 @@ export default function LiberacoesPage() {
   // Categorias de tipos
   const CATEGORIAS: Record<string, string[]> = {
     'LIQUIDACAO': ['ABERTURA_RETROATIVA', 'ABERTURA_DIAS_FALTANTES', 'REABRIR_LIQUIDACAO'],
-    'ENTRADAS': ['VENDA_EXCEDE_LIMITE', 'RENOVACAO_EXCEDE_LIMITE', 'RECEITA_EXCEDE_LIMITE', 'VENDA_TAXA_ZERO', 'RENOVACAO_TAXA_ZERO', 'ADICIONAL_EXCEDE_ANTERIOR'],
+    'ENTRADAS': ['VENDA_EXCEDE_LIMITE', 'RENOVACAO_EXCEDE_LIMITE', 'RECEITA_EXCEDE_LIMITE', 'VENDA_TAXA_ZERO', 'RENOVACAO_TAXA_ZERO', 'ADICIONAL_EXCEDE_ANTERIOR', 'PAGAMENTO_EXCEDE_PARCELAS'],
     'SAIDAS': ['DESPESA_EXCEDE_LIMITE', 'ESTORNO_PAGAMENTO', 'CANCELAR_EMPRESTIMO', 'QUITAR_COM_DESCONTO'],
     'CLIENTES': ['RENEGOCIACAO', 'EMPRESTIMO_ADICIONAL', 'CLIENTE_OUTRA_ROTA'],
   };

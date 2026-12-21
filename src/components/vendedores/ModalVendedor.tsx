@@ -1316,7 +1316,7 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
 
                       <div className="p-4 rounded-xl border-2 border-gray-200 bg-white">
                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Parcelas Permitidas Cancelar
+                          Parcelas permitidas para pagar
                         </label>
                         <InputNumero
                           valor={restricoes.parcelas_permitidas_cancelar}
@@ -1326,6 +1326,10 @@ export function ModalVendedor({ vendedor, empresaId, onClose, onSave }: Props) {
                           className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500"
                           placeholder="0"
                         />
+                        {/* A coluna segue com o nome antigo; quem lê é fn_limite_parcelas_pagamento (20/12/2026). */}
+                        <p className="mt-1.5 text-xs text-gray-500">
+                          Por empréstimo, por dia, no app. Vale também para quitar. 0 = sem limite.
+                        </p>
                       </div>
                     </div>
                   </div>

@@ -43,6 +43,7 @@ const TIPO_LABELS: Record<string, string> = {
   'VENDA_TAXA_ZERO': 'Venda a 0% de Juros',
   'RENOVACAO_TAXA_ZERO': 'Empréstimo a 0% de Juros',
   'ADICIONAL_EXCEDE_ANTERIOR': 'Adicional Excede Último Empréstimo',
+  'PAGAMENTO_EXCEDE_PARCELAS': 'Pagamento Excede Parcelas do Dia',
   'RENOVACAO_EXCEDE_LIMITE': 'Renovação Excede Limite',
   'DESPESA_EXCEDE_LIMITE': 'Despesa Excede Limite',
   'RECEITA_EXCEDE_LIMITE': 'Receita Excede Limite',
