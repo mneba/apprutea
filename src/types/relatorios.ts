@@ -462,7 +462,7 @@ export interface FiltrosMovimentacoes {
 //
 // Ver sql/2026-10-09_fn_clientes.sql.
 
-export type SituacaoCliente = 'COM_ABERTO' | 'SEM_ABERTO' | 'CANCELADO' | 'TODOS';
+export type SituacaoCliente = 'COM_ABERTO' | 'SEM_ABERTO' | 'CANCELADO' | 'TODOS' | 'SUSPENSO';
 
 export interface LinhaCliente {
   cliente_id: string;

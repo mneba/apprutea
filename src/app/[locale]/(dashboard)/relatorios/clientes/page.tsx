@@ -31,7 +31,7 @@
 
 import {
   AlertTriangle, ArrowLeft, Ban, CalendarClock, ChevronDown, Clock, Download,
-  Globe, HandCoins, History, Loader2, MapPin, MessageSquare, Percent, Printer,
+  Globe, HandCoins, History, Loader2, Lock, MapPin, MessageSquare, Percent, Printer,
   TrendingUp, UserMinus, UserX, Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -154,7 +154,7 @@ interface Params {
 const PRESETS: Preset[] = [
   {
     id: 'ativos',
-    ajuda: 'Tem empréstimo em aberto. É a base da rota.', nome: 'Ativos', sub: 'com empréstimo em aberto',
+    ajuda: 'Tem empréstimo em aberto e não está suspenso. É a base da rota.', nome: 'Ativos', sub: 'com empréstimo em aberto',
     icone: Users, selo: 'bg-emerald-50 text-emerald-600', parametro: null,
     filtros: () => ({ situacao: 'COM_ABERTO' }),
   },
@@ -187,6 +187,13 @@ const PRESETS: Preset[] = [
     ajuda: 'Inativo que não paga há N dias. Quem quitou ontem não entra.', nome: 'Sem renovar', sub: 'parou de voltar',
     icone: UserMinus, selo: 'bg-amber-50 text-amber-600', parametro: 'dias_sem_contato',
     filtros: (p) => ({ situacao: 'SEM_ABERTO', semContatoDias: p.diasSemContato, ordenar: 'PAGAMENTO' }),
+  },
+  {
+    // Suspenso saiu de COM_ABERTO em 21/12/2026: aqui o saldo dele continua à vista.
+    id: 'suspensos',
+    ajuda: 'Cliente suspenso, com ou sem saldo. Fica fora de Ativos e da cobrança.', nome: 'Suspensos', sub: 'fora da cobrança',
+    icone: Lock, selo: 'bg-red-50 text-red-600', parametro: null,
+    filtros: () => ({ situacao: 'SUSPENSO', ordenar: 'SALDO' }),
   },
   {
     id: 'pagaram',
