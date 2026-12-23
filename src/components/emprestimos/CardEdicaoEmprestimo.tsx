@@ -167,6 +167,10 @@ export function CardEdicaoEmprestimo({
   
   // Estados - UI
   const [salvando, setSalvando] = useState(false);
+  // Com parcela que fica, o Salvar pede confirmação mostrando o quadro
+  // "como fica" (22/12/2026, caso Bruno Misael): a parcela nova não é
+  // total ÷ parcelas, e quem não vê a divisão acha que a conta errou.
+  const [confirmando, setConfirmando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
   const [requerRenegociacao, setRequerRenegociacao] = useState(false);
@@ -190,7 +194,14 @@ export function CardEdicaoEmprestimo({
    * caem na derivação antiga. Degradação, não regressão.
    */
   const [redistrib, setRedistrib] = useState<
-    { qtdFicam: number; jaPago: number; saldoFicam: number } | null
+    {
+      qtdFicam: number;
+      jaPago: number;
+      saldoFicam: number;
+      // As que ficam, uma por uma, para o quadro "como fica" (22/12/2026).
+      // `valor` já inclui o crédito parado, que a função incorpora à face.
+      ficam: { numero: number; valor: number; pago: number; falta: number }[];
+    } | null
   >(null);
 
   // Cálculos automáticos
@@ -341,7 +352,7 @@ export function CardEdicaoEmprestimo({
         // E não é o status: `PARCIAL` é parcela com pagamento e entra aqui.
         const { data: todas } = await supabase
           .from('emprestimo_parcelas')
-          .select('valor_pago, valor_saldo, valor_parcela, saldo_excedente, data_vencimento, pagamentos_parcelas(id)')
+          .select('numero_parcela, valor_pago, valor_saldo, valor_parcela, saldo_excedente, data_vencimento, pagamentos_parcelas(id)')
           .eq('emprestimo_id', emprestimo.id);
         const parc = (todas || []).filter(
           (p: any) =>
@@ -369,6 +380,13 @@ export function CardEdicaoEmprestimo({
               s + Math.max(Number(p.valor_parcela || 0) - Number(p.valor_saldo || 0), 0)
                 + Number(p.saldo_excedente || 0), 0),
             saldoFicam: parc.reduce((s, p: any) => s + Number(p.valor_saldo || 0), 0),
+            ficam: parc
+              .map((p: any) => {
+                const valor = Number(p.valor_parcela || 0) + Number(p.saldo_excedente || 0);
+                const falta = Number(p.valor_saldo || 0);
+                return { numero: Number(p.numero_parcela || 0), valor, pago: Math.max(valor - falta, 0), falta };
+              })
+              .sort((a, b) => a.numero - b.numero),
           });
         }
       } catch {
@@ -410,6 +428,19 @@ export function CardEdicaoEmprestimo({
     JSON.stringify(diasSemana) !== JSON.stringify(diasDoEmprestimo()) ||
     diaMes !== emprestimo.dia_mes_cobranca ||
     JSON.stringify(diasFlexiveis) !== JSON.stringify(emprestimo.dias_mes_cobranca || []);
+
+  // A função recria as parcelas sem pagamento sempre que recebe a data da 1ª
+  // parcela, que vai quando muda frequência ou valores. Com parcela que fica,
+  // a parcela nova sai do que FALTA, não do total: é aí que se confirma.
+  const recriaParcelas = mudouFrequencia || mudouValores;
+  const precisaConfirmar = recriaParcelas && !!redistrib && redistrib.qtdFicam > 0;
+
+  // Mexeu em qualquer campo depois de pedir para salvar: a confirmação
+  // mostrada já não é a do que vai ser gravado.
+  useEffect(() => {
+    setConfirmando(false);
+  }, [valorPrincipal, taxaJuros, numeroParcelas, frequencia, dataPrimeiraParcela,
+      diasSemana, diaMes, diasFlexiveis]);
 
   // Validar se pode salvar
   /**
@@ -497,6 +528,11 @@ export function CardEdicaoEmprestimo({
       return;
     }
 
+    if (precisaConfirmar && !confirmando) {
+      setConfirmando(true);
+      return;
+    }
+
     setSalvando(true);
     setErro(null);
     setSucesso(null);
@@ -545,6 +581,7 @@ export function CardEdicaoEmprestimo({
       setErro(error.message || 'Erro ao alterar empréstimo');
     } finally {
       setSalvando(false);
+      setConfirmando(false);
     }
   };
 
@@ -561,7 +598,82 @@ export function CardEdicaoEmprestimo({
     setEditando(false);
     setErro(null);
     setRequerRenegociacao(false);
+    setConfirmando(false);
   };
+
+  // Quadro "como fica" (22/12/2026). Julio, Bruno Misael: 960 em 20 parcelas
+  // deu 44,59 e não 48, e a frase que havia aqui (`total − já recebido − ...`)
+  // não convenceu. Mostra as duas partes: as que ficam, com o que já
+  // receberam, e as novas, com a parcela que sai do que falta. Os números são
+  // os da função (`redistrib` e `calculosNovos`); este bloco só os arruma.
+  const quadroDivisao = (() => {
+    if (!recriaParcelas || !redistrib || redistrib.qtdFicam === 0) return null;
+    const ficam = redistrib.ficam;
+    const somaValor = ficam.reduce((s, p) => s + p.valor, 0);
+    const somaPago = ficam.reduce((s, p) => s + p.pago, 0);
+    const somaFalta = ficam.reduce((s, p) => s + p.falta, 0);
+    const parcelaIngenua = numeroParcelas > 0
+      ? Math.round((calculosNovos.valorTotal / numeroParcelas) * 100) / 100
+      : 0;
+    const explicar = Math.abs(parcelaIngenua - calculosNovos.valorParcela) > 0.01;
+    const n = ficam.length;
+    return (
+      <div className="text-[11px] text-gray-700 space-y-2">
+        <div>
+          <p className="font-medium text-gray-800">
+            Ficam como estão ({n} {n === 1 ? 'parcela recebeu' : 'parcelas receberam'} pagamento)
+          </p>
+          {n <= 4 ? (
+            <ul className="mt-0.5 space-y-0.5">
+              {ficam.map((p) => (
+                <li key={p.numero} className="flex flex-wrap justify-between gap-x-3 tabular-nums">
+                  <span>Parcela {p.numero}</span>
+                  <span>
+                    pago {formatarMoeda(p.pago)} de {formatarMoeda(p.valor)}
+                    {p.falta > 0.005 && <> · falta {formatarMoeda(p.falta)}</>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-0.5 flex flex-wrap justify-between gap-x-3 tabular-nums">
+              <span>Parcelas {ficam[0].numero} a {ficam[n - 1].numero}</span>
+              <span>
+                pago {formatarMoeda(somaPago)} de {formatarMoeda(somaValor)}
+                {somaFalta > 0.005 && <> · falta {formatarMoeda(somaFalta)}</>}
+              </span>
+            </p>
+          )}
+        </div>
+        <div>
+          <p className="font-medium text-gray-800">Novas</p>
+          <p className="flex flex-wrap justify-between gap-x-3 tabular-nums">
+            <span>
+              {calculosNovos.qtdNovas} {calculosNovos.qtdNovas === 1 ? 'parcela' : 'parcelas'} de{' '}
+              <strong>{formatarMoeda(calculosNovos.valorParcela)}</strong>
+            </span>
+            <span>= {formatarMoeda(calculosNovos.saldoParaNovas)}</span>
+          </p>
+        </div>
+        <p className="pt-1.5 border-t border-blue-200 flex flex-wrap gap-x-3 tabular-nums">
+          <span>Total {formatarMoeda(calculosNovos.valorTotal)}</span>
+          <span>Recebido {formatarMoeda(redistrib.jaPago)}</span>
+          <span>Falta {formatarMoeda(calculosNovos.valorTotal - redistrib.jaPago)}</span>
+        </p>
+        {explicar && (
+          <p className="flex items-start gap-1.5 text-blue-800">
+            <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-px" />
+            <span>
+              Não é {formatarMoeda(calculosNovos.valorTotal)} ÷ {numeroParcelas} ={' '}
+              {formatarMoeda(parcelaIngenua)} porque {n === 1 ? 'a parcela que já recebeu' : `as ${n} parcelas que já receberam`}{' '}
+              pagamento {n === 1 ? 'mantém' : 'mantêm'} o valor que tinha{n === 1 ? '' : 'm'}. Só o que falta é
+              dividido entre as {calculosNovos.qtdNovas} novas.
+            </span>
+          </p>
+        )}
+      </div>
+    );
+  })();
 
   // Toggle dia flexível
   const toggleDiaFlexivel = (dia: number) => {
@@ -761,25 +873,23 @@ export function CardEdicaoEmprestimo({
                     <span className="font-medium">{formatarMoeda(calculosNovos.valorTotal)}</span>
                   </div>
                   <div>
-                    <span className="text-blue-600">Parcela:</span>{' '}
+                    <span className="text-blue-600">
+                      {quadroDivisao ? 'Parcelas novas:' : 'Parcela:'}
+                    </span>{' '}
                     <span className="font-medium">{formatarMoeda(calculosNovos.valorParcela)}</span>
                   </div>
                 </div>
+              </div>
+            )}
 
-                {/* A decomposição, quando há pagamento. Sem ela, "Total 1.200"
-                    ao lado de "Parcela 126,67" não fecha com 10 parcelas e
-                    parece erro de conta — a diferença é que 4 parcelas não
-                    serão recriadas. Mesma regra do crédito na quitação: ou a
-                    conta aparece inteira e fecha, ou não aparece. */}
-                {temPagamento && redistrib && (
-                  <p className="mt-1.5 pt-1.5 border-t border-blue-200 text-[11px] text-blue-700">
-                    {formatarMoeda(calculosNovos.valorTotal)} − {formatarMoeda(redistrib.jaPago)}{' '}
-                    já recebido − {formatarMoeda(redistrib.saldoFicam)} que as{' '}
-                    {redistrib.qtdFicam} parcela(s) com pagamento ainda devem ={' '}
-                    <strong>{formatarMoeda(calculosNovos.saldoParaNovas)}</strong> a distribuir
-                    em {calculosNovos.qtdNovas} parcela(s).
-                  </p>
-                )}
+            {/* Como ficam as parcelas, quando alguma já recebeu pagamento.
+                Sem isto, "Total 960" ao lado de "Parcela 44,59" não fecha com
+                20 parcelas e parece erro de conta. Aparece também quando só a
+                frequência muda: a função recria do mesmo jeito. */}
+            {quadroDivisao && !confirmando && (
+              <div className="mt-3 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+                <p className="text-xs font-medium text-blue-700 mb-1.5">Como ficam as parcelas</p>
+                {quadroDivisao}
               </div>
             )}
           </div>
@@ -973,14 +1083,22 @@ export function CardEdicaoEmprestimo({
               </div>
             )}
 
+          {/* Confirmação: o mesmo quadro, logo acima do botão que grava. */}
+          {confirmando && quadroDivisao && (
+            <div className="p-3 bg-blue-50 border-2 border-blue-300 rounded-lg">
+              <p className="text-sm font-semibold text-blue-900 mb-2">Confirme como ficam as parcelas</p>
+              {quadroDivisao}
+            </div>
+          )}
+
           {/* Botões de ação */}
           <div className="flex justify-end gap-2 pt-2">
             <button
-              onClick={handleCancelar}
+              onClick={confirmando ? () => setConfirmando(false) : handleCancelar}
               disabled={salvando}
               className="px-3 py-1.5 text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 text-sm font-medium transition-colors"
             >
-              Cancelar
+              {confirmando ? 'Voltar' : 'Cancelar'}
             </button>
             <button
               onClick={handleSalvar}
@@ -995,7 +1113,7 @@ export function CardEdicaoEmprestimo({
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  Salvar
+                  {confirmando ? 'Confirmar alteração' : 'Salvar'}
                 </>
               )}
             </button>
