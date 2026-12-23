@@ -15,7 +15,7 @@
 // do "sem renovar", dias do "por vencer") viraram campo na tela, com 30 e 15
 // de padrão, em vez de constante no código.
 
-import { BarChart3, CalendarRange, Lock, Users } from 'lucide-react';
+import { BarChart3, CalendarRange, Lock, Table2, Users } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 
 interface Cartao {
@@ -36,6 +36,14 @@ const cartoes: Cartao[] = [
     href: '/relatorios/liquidacao-periodo',
     icon: BarChart3,
     cor: 'bg-blue-100 text-blue-600',
+  },
+  {
+    titulo: 'Consolidado',
+    descricao:
+      'O resumo da liquidação de um dia, uma linha por rota e o total: caixa inicial, cobrado, vendas, saídas, entradas, caixa final, carteira e microsseguro. Setas para andar entre os dias.',
+    href: '/relatorios/consolidado',
+    icon: Table2,
+    cor: 'bg-indigo-100 text-indigo-600',
   },
   {
     titulo: 'Resumo semanal',

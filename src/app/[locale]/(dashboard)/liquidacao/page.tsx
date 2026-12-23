@@ -42,7 +42,9 @@ import {
   ListOrdered,
   Ban,
   CircleDashed,
+  Table2,
 } from 'lucide-react';
+import { Link } from '@/i18n/routing';
 import { useUser } from '@/contexts/UserContext';
 import { liquidacaoService } from '@/services/liquidacao';
 import { TIPO_SOLICITACAO_LABELS } from '@/services/solicitacoes';
@@ -2667,6 +2669,22 @@ export default function LiquidacaoDiariaPage() {
               <FileText className="w-3.5 h-3.5" />Extrato
             </button>
           )}
+          {/* Consolidado do dia (23/12/2026): abre o relatório já nesta rota e
+              neste dia; lá dá para marcar outras rotas e somar. */}
+          <Link
+            href={{
+              pathname: '/relatorios/consolidado',
+              query: {
+                rota: rota.id,
+                ...(((liquidacao as any)?.data_liquidacao || liquidacao?.data_abertura?.split('T')[0])
+                  ? { dia: (liquidacao as any)?.data_liquidacao || liquidacao?.data_abertura?.split('T')[0] }
+                  : {}),
+              },
+            }}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-100 text-indigo-700 rounded-lg text-xs font-medium hover:bg-indigo-200 transition-colors"
+          >
+            <Table2 className="w-3.5 h-3.5" />Consolidado
+          </Link>
           {(() => {
             // Botão calendário com data da liquidação + cor por status
             const status = liquidacao?.status;

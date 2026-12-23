@@ -599,3 +599,48 @@ export interface ResumoSemanal {
   rotas: { rota_id: string; rota_nome: string }[];
   linhas: LinhaResumoSemanal[];
 }
+
+// =====================================================================
+// CONSOLIDADO DO DIA (23/12/2026) — fn_consolidado_dia
+// =====================================================================
+
+/**
+ * Uma rota num dia. Sem liquidação no dia, `liquidacao_id` e `status` são
+ * nulos e os valores de caixa também — a linha existe para o topo da tela
+ * pintar o status e para as setas saberem o dia vizinho.
+ */
+export interface LinhaConsolidado {
+  rota_id: string;
+  rota_nome: string;
+  vendedor_nome: string | null;
+  pais: string | null;
+  cidade: string | null;
+  empresa: string | null;
+  liquidacao_id: string | null;
+  status: 'ABERTO' | 'REABERTO' | 'FECHADO' | string | null;
+  /** Clientes com conta aberta na rota HOJE (o banco não guarda a foto do dia). */
+  clientes: number;
+  caixa_inicial: number | null;
+  cobrado: number;
+  vendas: number;
+  saidas: number;
+  entradas: number;
+  /** Ajuste, transferência e aporte do dia, com sinal. */
+  outros: number;
+  caixa_final: number | null;
+  carteira: number | null;
+  microseguro: number | null;
+  /** caixa_final − a conta da linha. Diferente de zero = diferença de caixa real. */
+  diferenca: number | null;
+  dia_anterior: string | null;
+  dia_seguinte: string | null;
+  /** Dia ABERTO/REABERTO da rota, se houver. */
+  dia_aberto: string | null;
+}
+
+export interface ConsolidadoDia {
+  sucesso: boolean;
+  mensagem?: string;
+  dia?: string;
+  linhas: LinhaConsolidado[];
+}

@@ -14,7 +14,7 @@
 
 import { createClient } from '@/lib/supabase/client';
 import type {
-  ClientesRelatorio, CobrancaPeriodo, EstruturaVisivel, FiltrosClientes,
+  ClientesRelatorio, CobrancaPeriodo, ConsolidadoDia, EstruturaVisivel, FiltrosClientes,
   FiltrosCobranca, FiltrosMovimentacoes, FiltrosVendas, LiquidacoesPeriodo,
   MovimentacoesPeriodo, ResumoSemanal, VendasPeriodo,
 } from '@/types/relatorios';
@@ -24,6 +24,25 @@ const supabase = createClient();
 const VAZIA: EstruturaVisivel = { sucesso: false, paises: [] };
 
 export const relatoriosService = {
+  /**
+   * Uma linha por rota num dia: caixa inicial, cobrado, vendas, saídas,
+   * entradas, caixa final, carteira e microsseguro. A tela manda todas as rotas
+   * que o usuário enxerga (para o status do topo) e mostra só as marcadas.
+   * Ver sql/2026-12-23_consolidado_do_dia.sql.
+   */
+  async buscarConsolidadoDia(rotaIds: string[], dia: string): Promise<ConsolidadoDia> {
+    const { data, error } = await supabase.rpc('fn_consolidado_dia', {
+      p_rotas: rotaIds,
+      p_dia: dia,
+    });
+    if (error) {
+      console.error('Erro ao buscar o consolidado do dia:', error);
+      return { sucesso: false, mensagem: error.message, linhas: [] };
+    }
+    const r = (data ?? {}) as ConsolidadoDia;
+    return { ...r, linhas: r.linhas ?? [] };
+  },
+
   /**
    * Uma linha por rota e semana (segunda a domingo, pela data da liquidação).
    * A tela monta as colunas e a aba Total; a conta é toda do banco — ver
